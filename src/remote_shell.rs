@@ -1839,13 +1839,7 @@ mod tests {
             .unwrap(),
         );
         let node = iroh::PublicKey::from_bytes(&driver.node_id().0).unwrap();
-        let access = switchboard::access::Access::in_memory(
-            node,
-            [(
-                caller(),
-                std::collections::BTreeSet::from([switchboard::access::Capability::Shell]),
-            )],
-        );
+        let access = Access::in_memory(node, [(caller(), BTreeSet::from([Capability::Shell]))]);
         let service = Arc::new(Service {
             clock: engine.handle(),
             observability: Observability::new(
@@ -1903,13 +1897,7 @@ mod tests {
             .unwrap(),
         );
         let node = iroh::PublicKey::from_bytes(&driver.node_id().0).unwrap();
-        let access = switchboard::access::Access::in_memory(
-            node,
-            [(
-                caller(),
-                std::collections::BTreeSet::from([switchboard::access::Capability::Shell]),
-            )],
-        );
+        let access = Access::in_memory(node, [(caller(), BTreeSet::from([Capability::Shell]))]);
         let authority = Arc::new(Authority::from_access(access.clone()));
         let service = Arc::new(Service {
             clock: engine.handle(),
