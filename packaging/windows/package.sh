@@ -7,6 +7,7 @@ cd "$(git -C "$(dirname -- "$0")" rev-parse --show-toplevel)"
 [[ -z $(git status --porcelain) ]] || { echo 'Build from a clean release checkout' >&2; exit 1; }
 revision=$(git rev-parse HEAD)
 bash tools/setup-swactor.sh
+swactor_revision=$(git -C ../switchshell-swactor rev-parse HEAD)
 target=x86_64-pc-windows-gnu
 cargo switchshell-dist --target "$target"
 binary=${CARGO_TARGET_DIR:-target}/$target/switchshell-dist/switchshell.exe
@@ -14,7 +15,7 @@ stage=$(mktemp -d -- "$(dirname -- "$output")/.switchshell.XXXXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 prefix="switchshell-$revision/switchshell/"
 git archive --format=tar --prefix="$prefix" "$revision" > "$stage/source.tar"
-git -C ../switchshell-swactor archive --format=tar --prefix="switchshell-$revision/switchshell-swactor/" "$(cat swactor.rev)" > "$stage/swactor.tar"
+git -C ../switchshell-swactor archive --format=tar --prefix="switchshell-$revision/switchshell-swactor/" "$swactor_revision" > "$stage/swactor.tar"
 tar --concatenate --file="$stage/source.tar" "$stage/swactor.tar"
 gzip -c "$stage/source.tar" > "$stage/switchshell-source.tar.gz"
 python3 - "$bootstrap" "$binary" "$stage" "$output" <<'PY'

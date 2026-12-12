@@ -2,7 +2,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=../switchshell-swactor
-rev=$(<swactor.rev)
+rev=$(python3 -c 'import tomllib
+with open(".cargo/config.toml", "rb") as config:
+    print(tomllib.load(config)["env"]["SWITCHSHELL_SWACTOR_REV"]["value"])')
 if [[ ! -e $repo ]]; then
     # Git parses --revision before negotiating the remote's object format.
     GIT_DEFAULT_HASH=sha1 git clone --no-local --depth=1 --revision="$rev" -- \

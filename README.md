@@ -11,7 +11,7 @@ describes proposed changes, not features available today.
 
 ## Build
 
-Use a Git checkout, Git 2.49+ and rustup. Run from the repository root:
+Use a Git checkout, Git 2.49+, Python 3.11+ and rustup. Run from the repository root:
 
 ```sh
 bash tools/setup-swactor.sh
@@ -20,8 +20,8 @@ target/debug/switchshell --version
 ```
 
 The setup script checks out [Swactor](https://github.com/zacheryasc/swactor)
-at `swactor.rev` in `../switchshell-swactor` without overwriting an existing
-checkout. If GitHub does not yet have the SHA-1 revision, use
+in `../switchshell-swactor` at the revision in `.cargo/config.toml` without
+overwriting an existing checkout. If GitHub does not yet have the revision, use
 `SWACTOR_SOURCE=../swactor bash tools/setup-swactor.sh` with a local clone
 containing that commit. Cargo requires `=0.1.0` for the imported crates.
 `--version` reports the Switchshell commit with `-dirty` for local changes

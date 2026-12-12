@@ -40,7 +40,7 @@ fn main() {
     );
     let dirty = !git(&["status", "--porcelain=v1", "--untracked-files=normal"]).is_empty()
         || git(&["-C", "../switchshell-swactor", "rev-parse", "HEAD"]).trim()
-            != include_str!("swactor.rev").trim()
+            != env!("SWITCHSHELL_SWACTOR_REV")
         || !git(&["-C", "../switchshell-swactor", "status", "--porcelain=v1"]).is_empty();
     println!("cargo::rustc-env=SWITCHSHELL_GIT_COMMIT={commit}");
     println!("cargo::rustc-env=SWITCHSHELL_GIT_DIRTY={}", u8::from(dirty));

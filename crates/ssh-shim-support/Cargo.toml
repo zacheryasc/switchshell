@@ -10,6 +10,12 @@ anyhow = "1"
 iroh.workspace = true
 swactor-process.workspace = true
 
+[target.'cfg(target_os = "linux")'.dependencies]
+iroh-relay = { workspace = true, features = ["server"] }
+swactor.workspace = true
+swactor-engine.workspace = true
+tokio.workspace = true
+
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 signal-hook = "0.3"

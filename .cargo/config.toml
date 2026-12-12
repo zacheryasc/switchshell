@@ -1,6 +1,9 @@
 [unstable]
 profile-hint-mostly-unused = true
 
+[env]
+SWITCHSHELL_SWACTOR_REV = { value = "b83e0fea1b95850c90ba11df57db72faa45e7868", force = true }
+
 [build]
 rustc-workspace-wrapper = "tools/actor-control-flow-lint/workspace-rustc.py"
 

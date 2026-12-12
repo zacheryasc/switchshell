@@ -11,7 +11,7 @@ default-members = ["."]
 exclude = ["fuzz"]
 
 [workspace.dependencies]
-# tools/setup-swactor.sh checks out swactor.rev outside the workspace.
+# tools/setup-swactor.sh checks out the revision pinned in .cargo/config.toml.
 swactor = { version = "=0.1.0", path = "../switchshell-swactor", features = ["serde", "transport"] }
 swactor-engine = { version = "=0.1.0", path = "../switchshell-swactor/crates/engine" }
 swactor-process = { version = "=0.1.0", path = "../switchshell-swactor/crates/process" }
@@ -95,7 +95,6 @@ switchshell-ssh-shim-support = { path = "crates/ssh-shim-support" }
 tower = { version = "0.5", features = ["util"] }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
-iroh-relay = { workspace = true, features = ["server"] }
 switchshell-e2e-fuzz = { path = "tools/e2e-fuzz" }
 
 [lints]

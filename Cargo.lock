@@ -3542,7 +3542,6 @@ dependencies = [
  "futures-util",
  "iroh",
  "iroh-driver",
- "iroh-relay",
  "libc",
  "log",
  "parking_lot",
@@ -3604,10 +3603,14 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "iroh",
+ "iroh-relay",
  "libc",
  "signal-hook",
+ "swactor",
+ "swactor-engine",
  "swactor-process",
  "tempfile",
+ "tokio",
 ]
 
 [[package]]

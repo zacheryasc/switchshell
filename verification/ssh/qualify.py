@@ -303,7 +303,9 @@ def main():
                 "switchshell",
                 "--bin",
                 "switchshell",
-                "--example",
+                "-p",
+                "switchshell-ssh-shim-support",
+                "--bin",
                 "ssh_qualification_relay",
                 "-p",
                 "xtask",
@@ -311,9 +313,7 @@ def main():
                 "xtask",
             )
             shutil.copy2(ROOT / "target/debug/switchshell", work / "main")
-            shutil.copy2(
-                ROOT / "target/debug/examples/ssh_qualification_relay", work / "relay"
-            )
+            shutil.copy2(ROOT / "target/debug/ssh_qualification_relay", work / "relay")
             build_bundle(image, work, work / "main")
 
         with ThreadPoolExecutor(2) as builds:
