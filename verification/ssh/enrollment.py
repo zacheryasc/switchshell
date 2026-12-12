@@ -11,7 +11,7 @@ results = {}
 leaks = []
 users = ("alice", "bob", "carol")
 a, b, c = users
-D = lambda u: Path("/home", u, "data/switchboard")
+D = lambda u: Path("/home", u, "data/switchshell")
 M = D(a) / "ssh/known_hosts.managed"
 
 

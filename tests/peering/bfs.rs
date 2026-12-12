@@ -55,13 +55,9 @@ fn cap_mask(caps: &BTreeSet<Capability>) -> u32 {
 
 fn caps_from_mask(mask: u32) -> BTreeSet<Capability> {
     let mut caps = BTreeSet::new();
-    for (index, cap) in [
-        Capability::Shell,
-        Capability::Copy,
-        Capability::Telemetry,
-    ]
-    .into_iter()
-    .enumerate()
+    for (index, cap) in [Capability::Shell, Capability::Copy, Capability::Telemetry]
+        .into_iter()
+        .enumerate()
     {
         if mask & (1 << index) != 0 {
             caps.insert(cap);

@@ -64,7 +64,7 @@ ignored. Commands are whitespace-separated.
 A rejected event in the Lean model is `none`; the case runner reports it as an
 error unless the command is a `deny...` command. The Rust adapter applies the
 same rule to the real `Access`, `PeerRecordStore`, and `NameBindings` stores,
-and to the production `switchboard::authority::Authority` lifecycle table.
+and to the production `switchshell::authority::Authority` lifecycle table.
 The canonical projection includes ACL/disk, admission, connections, streams,
 sessions, records, rate, and names; every command is followed by a full-state
 comparison against `cases/trace.tsv`.
@@ -96,7 +96,7 @@ comparison against `cases/trace.tsv`.
 abstract state crossed with every event in the bounded alphabet, either `deny`
 or the target state index. `tests/peering_core.rs` loads the table, rejects
 missing, duplicate, or partial rows, and applies every event through
-`switchboard::authority_core` (`crates/peering-core`), the pure I/O-free
+`switchshell::authority_core` (`crates/peering-core`), the pure I/O-free
 transcription of `AbsState.step`. `core-equivalence.sh` regenerates the table
 and rejects drift from the committed artifact, then runs an injected-mismatch
 negative control.

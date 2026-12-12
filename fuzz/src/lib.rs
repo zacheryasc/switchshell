@@ -1,4 +1,4 @@
-//! Byte-oriented fuzz drivers for the switchboard wire and state parsers.
+//! Byte-oriented fuzz drivers for the switchshell wire and state parsers.
 //!
 //! `admin` and `protocol` are binary modules, not library modules. They are
 //! included here by path so the fuzz lane exercises the exact production
@@ -17,8 +17,8 @@ use distribution::peer_record_actor::PeerMap;
 use distribution::types::NodeId;
 use iroh::SecretKey;
 use parking_lot::RwLock;
-use switchboard::access::Access;
-use switchboard::authority::Authority;
+use switchshell::access::Access;
+use switchshell::authority::Authority;
 
 fn node() -> iroh::PublicKey {
     SecretKey::from_bytes(&[9; 32]).public()

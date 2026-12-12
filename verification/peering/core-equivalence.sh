@@ -12,7 +12,7 @@
 # declared bounded abstraction, not production refinement.
 set -euo pipefail
 cd "$(dirname "$0")"
-root=$(cd ../../../.. && pwd)
+root=$(cd ../.. && pwd)
 table=cases/core-table.tsv
 tmp=$(mktemp)
 trap 'rm -f "$tmp"' EXIT
@@ -26,13 +26,13 @@ if ! cmp -s "$tmp" "$table"; then
 fi
 
 echo "core: replaying every row through peering-core"
-(cd "$root" && cargo test --locked -p switchboard --test peering_core -- --nocapture)
+(cd "$root" && cargo test --locked -p switchshell --test peering_core -- --nocapture)
 
 # Negative control: a comparator that cannot fail is not a gate.
 echo "core: running the injected-mismatch control"
 set +e
 output=$(cd "$root" && PEERING_CORE_EXPECT_MISMATCH=1 \
-    cargo test --locked -p switchboard --test peering_core -- --nocapture 2>&1)
+    cargo test --locked -p switchshell --test peering_core -- --nocapture 2>&1)
 status=$?
 set -e
 if [ "$status" -eq 0 ]; then
@@ -45,7 +45,7 @@ if ! grep -q 'injected mismatch detected as expected' <<<"$output"; then
     exit 1
 fi
 
-report="$root/apps/switchboard/verification/peering/coverage/core-report.json"
+report="$root/verification/peering/coverage/core-report.json"
 if [ ! -s "$report" ]; then
     echo "core: missing $report" >&2
     exit 1

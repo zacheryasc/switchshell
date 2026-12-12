@@ -326,4 +326,4 @@ def main : IO Unit := do
       Switchboard.Actor.checkCase line
       checked := checked + 1
   if checked == 0 then throw (IO.userError "no session cases")
-  IO.println s!"Switchboard session model: {checked} histories passed"
+  IO.println s!"Switchshell session model: {checked} histories passed"

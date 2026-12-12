@@ -16,8 +16,8 @@ from lab import BIN, SB, Lab, result, run
 
 FULL = Path("/opt/sb/Dfirst")
 HOME = Path("/home/alice")
-USER = HOME / ".local/share/switchboard/client"
-SYSTEM = Path("/usr/local/libexec/switchboard/client")
+USER = HOME / ".local/share/switchshell/client"
+SYSTEM = Path("/usr/local/libexec/switchshell/client")
 PORTABLE = HOME / "portable test bundle"
 SYSTEM_BIN = Path("/usr/local/bin")
 ROLES = ("ssh", "scp", "sftp")
@@ -68,7 +68,7 @@ def snapshot():
     paths = (
         HOME / ".ssh/config",
         HOME / ".ssh/known_hosts",
-        HOME / "data/switchboard/names.json",
+        HOME / "data/switchshell/names.json",
         Path("/usr/bin/ssh"),
     )
     return [(p.stat().st_mode, p.stat().st_mtime_ns, digest(p)) for p in paths]
@@ -99,7 +99,7 @@ def dispatch(directories, stock):
             linked = (
                 path.is_symlink()
                 if directory == SYSTEM_BIN
-                else not path.is_symlink() and path.samefile(directory / "switchboard")
+                else not path.is_symlink() and path.samefile(directory / "switchshell")
             )
             correct = (
                 stock_version(r, stock)
@@ -131,7 +131,7 @@ def shim_paths(cli, stock):
             checks.append(False)
     try:
         override = cmd(
-            cli, "-V", extra={"SWITCHBOARD_SSH_OPENSSH": str(cli)}, timeout=5
+            cli, "-V", extra={"SWITCHSHELL_SSH_OPENSSH": str(cli)}, timeout=5
         ).returncode
     except sp.TimeoutExpired:
         override = "timed out"
@@ -154,7 +154,7 @@ def clients(stock):
         stock_version(r, stock),
         f"Bundled ssh non-executable: ssh -V rc={r.returncode}, stock banner={r.stderr == stock.stderr}",
     )
-    r = cmd(cli, "-V", extra={"SWITCHBOARD_SSH_OPENSSH": "/missing/ssh"})
+    r = cmd(cli, "-V", extra={"SWITCHSHELL_SSH_OPENSSH": "/missing/ssh"})
     result(
         "D14",
         r.returncode == 255 and b"not found" in r.stderr,
@@ -187,11 +187,11 @@ def installs():
     cmd("cp", "-R", "--preserve=links", FULL, PORTABLE).check_returncode()
     modes = [
         ("D04", "--user", SB, USER, USER / "bin", []),
-        ("D05", "--system", FULL / "bin/switchboard", SYSTEM, SYSTEM_BIN, []),
+        ("D05", "--system", FULL / "bin/switchshell", SYSTEM, SYSTEM_BIN, []),
         (
             "D06",
             "--portable",
-            PORTABLE / "bin/switchboard",
+            PORTABLE / "bin/switchshell",
             PORTABLE,
             PORTABLE / "bin",
             ["--prefix", PORTABLE],
@@ -200,7 +200,7 @@ def installs():
     for case, mode, exe, base, links, args in modes:
         r = cmd(exe, "install", mode, *args, root=base == SYSTEM)
         linked = [
-            (links / x).exists() and (links / x).samefile(base / "bin/switchboard")
+            (links / x).exists() and (links / x).samefile(base / "bin/switchshell")
             for x in ROLES
         ]
         good = all(linked) and stock_version(cmd(links / "ssh", "-V"), stock)
@@ -212,11 +212,11 @@ def installs():
         for p in (base / "unrelated", base / "bin/foreign"):
             p.write_text("untouched")
 
-    r = cmd(FULL / "bin/switchboard", "install", "--user")
+    r = cmd(FULL / "bin/switchshell", "install", "--user")
     added = (USER / "libexec/openssh/ssh").exists()
     unchanged = (
         snapshot() == original
-        and run([USER / "bin/switchboard", "identity"]).stdout == identity
+        and run([USER / "bin/switchshell", "identity"]).stdout == identity
     )
     upgrade_part(
         not r.returncode and added and unchanged,
@@ -231,8 +231,8 @@ def installs():
     clients(stock)
     checks = {}
     for _, mode, _, base, links, args in modes:
-        r = cmd(base / "bin/switchboard", "uninstall", mode, *args, root=base == SYSTEM)
-        removed = not (base / "bin/switchboard").exists() and all(
+        r = cmd(base / "bin/switchshell", "uninstall", mode, *args, root=base == SYSTEM)
+        removed = not (base / "bin/switchshell").exists() and all(
             not os.path.lexists(links / x) for x in ROLES
         )
         foreign = all(
@@ -255,7 +255,7 @@ def installs():
 
 def servers():
     shutil.copyfile(BIN + "bootstrap.json", FULL / "bin/bootstrap.json")
-    lab.SB = str(FULL / "bin/switchboard")
+    lab.SB = str(FULL / "bin/switchshell")
     cli = FULL / "bin/ssh"
     server = FULL / "libexec/openssh"
     session = [cli, "-A", "laptop", "id -un"]

@@ -12,7 +12,7 @@ if (
     raise RuntimeError("Run qualify.py, not a case outside its isolated Docker lab")
 
 BIN = "/opt/sb/bin/"
-SB = BIN + "switchboard"
+SB = BIN + "switchshell"
 SSH = BIN + "ssh"
 SCP = BIN + "scp"
 SFTP = BIN + "sftp"
@@ -28,8 +28,8 @@ def env(user="alice"):
         XDG_RUNTIME_DIR=h + "/runtime",
         PATH="/usr/bin:/bin",
         SHELL="/bin/sh",
-        SWITCHBOARD_SSH_NO_DIRECT="1",
-        SWITCHBOARD_SSH_BRIDGE="1",
+        SWITCHSHELL_SSH_NO_DIRECT="1",
+        SWITCHSHELL_SSH_BRIDGE="1",
         LANG="C.UTF-8",
         TERM="xterm",
     )
@@ -78,7 +78,7 @@ class Lab:
         assert self.relay.stdout.readline().startswith(b"relay ")
 
     def startnode(self, u, bridge=True):
-        e = {"SWITCHBOARD_SSH_BRIDGE": "1" if bridge else None}
+        e = {"SWITCHSHELL_SSH_BRIDGE": "1" if bridge else None}
         with open("/tmp/" + u + ".log", "ab") as log:
             self.procs[u] = popen(
                 [SB, "--name", self.names[u]],
@@ -104,7 +104,7 @@ class Lab:
             names = {self.names[t]: self.ids[t] for t in users if t != u}
             content = json.dumps(dict(version=1, node=self.ids[u], names=names)) + "\n"
             run(
-                ["sh", "-ec", "cat >data/switchboard/names.json"],
+                ["sh", "-ec", "cat >data/switchshell/names.json"],
                 u,
                 content.encode(),
                 check=True,

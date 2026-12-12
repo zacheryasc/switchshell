@@ -65,8 +65,8 @@ def safe(s):
 
 def case(n, a, data=b"", exe=SSH, strict=True):
     e = {
-        "SWITCHBOARD_SSH_OPENSSH": "/opt/sb/probe",
-        "SWITCHBOARD_SSH_NO_DIRECT": "1" if strict else None,
+        "SWITCHSHELL_SSH_OPENSSH": "/opt/sb/probe",
+        "SWITCHSHELL_SSH_NO_DIRECT": "1" if strict else None,
     }
     x = run([exe, "--explain", *a], extra=e) if n != 20 else None
     trace.write_text("")

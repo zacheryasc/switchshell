@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 PEERING = Path(__file__).resolve().parent
-ROOT = PEERING.parents[3]
+ROOT = PEERING.parents[1]
 CASES = PEERING / "cases"
 REGRESSIONS = CASES / "regressions"
 REPORT = PEERING / "coverage" / "shrink-report.json"
@@ -70,14 +70,14 @@ def lean_trace(case_path: Path, trace_path: Path) -> bool:
 def reproduces(case_path: Path, trace_path: Path, fault: bool) -> bool:
     env = {
         **os.environ,
-        "SWITCHBOARD_SHRINK_CASE": str(case_path),
-        "SWITCHBOARD_SHRINK_TRACE": str(trace_path),
+        "SWITCHSHELL_SHRINK_CASE": str(case_path),
+        "SWITCHSHELL_SHRINK_TRACE": str(trace_path),
     }
-    env.pop("SWITCHBOARD_PEERING_FAULT", None)
+    env.pop("SWITCHSHELL_PEERING_FAULT", None)
     if fault:
-        env["SWITCHBOARD_PEERING_FAULT"] = "1"
+        env["SWITCHSHELL_PEERING_FAULT"] = "1"
     result = subprocess.run(
-        ["cargo", "test", "--locked", "-q", "-p", "switchboard", "--test", TEST],
+        ["cargo", "test", "--locked", "-q", "-p", "switchshell", "--test", TEST],
         cwd=ROOT,
         env=env,
         capture_output=True,
@@ -123,7 +123,7 @@ def main() -> int:
         source = Path(args[0])
         fault = False
         if len(args) > 1:
-            os.environ.setdefault("SWITCHBOARD_SHRINK_NAME", args[1])
+            os.environ.setdefault("SWITCHSHELL_SHRINK_NAME", args[1])
 
     name, units = units_from(source)
     initial = len(units)
@@ -133,7 +133,7 @@ def main() -> int:
 
     # Build the replay test once so every candidate only pays test-startup cost.
     subprocess.run(
-        ["cargo", "test", "--locked", "-q", "-p", "switchboard", "--test", TEST,
+        ["cargo", "test", "--locked", "-q", "-p", "switchshell", "--test", TEST,
          "--no-run"],
         cwd=ROOT,
         check=True,
@@ -143,7 +143,7 @@ def main() -> int:
     out_name = (
         "shrinker-minimal"
         if self_test
-        else os.environ.get("SWITCHBOARD_SHRINK_NAME", name)
+        else os.environ.get("SWITCHSHELL_SHRINK_NAME", name)
     )
     destination = REGRESSIONS / f"{out_name}.cases"
     write_case(destination, out_name, minimal)

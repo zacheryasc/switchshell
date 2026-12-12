@@ -258,18 +258,18 @@ M09-stock	Performance observations	Idle bandwidth. Stock OpenSSH
 M10-stock	Performance observations	Relay bandwidth consumption. Stock OpenSSH
 M11-stock	Performance observations	Reconnection time. Stock OpenSSH
 M12-stock	Performance observations	Performance degradation under concurrency. Stock OpenSSH
-M01-native	Performance observations	Cold and warm connection establishment. Native Switchboard (direct)
-M02-native	Performance observations	Time to first output byte. Native Switchboard (direct)
-M03-native	Performance observations	Interactive round-trip latency. Native Switchboard (direct)
-M04-native	Performance observations	Sustained upload and download throughput. Native Switchboard (direct)
-M05-native	Performance observations	Simultaneous bidirectional throughput. Native Switchboard (direct)
-M06-native	Performance observations	Small-command execution overhead. Native Switchboard (direct)
-M07-native	Performance observations	CPU consumption per connection. Native Switchboard (direct)
-M08-native	Performance observations	Peak and steady-state memory. Native Switchboard (direct)
-M09-native	Performance observations	Idle bandwidth. Native Switchboard (direct)
-M10-native	Performance observations	Relay bandwidth consumption. Native Switchboard (direct)
-M11-native	Performance observations	Reconnection time. Native Switchboard (direct)
-M12-native	Performance observations	Performance degradation under concurrency. Native Switchboard (direct)
+M01-native	Performance observations	Cold and warm connection establishment. Native Switchshell (direct)
+M02-native	Performance observations	Time to first output byte. Native Switchshell (direct)
+M03-native	Performance observations	Interactive round-trip latency. Native Switchshell (direct)
+M04-native	Performance observations	Sustained upload and download throughput. Native Switchshell (direct)
+M05-native	Performance observations	Simultaneous bidirectional throughput. Native Switchshell (direct)
+M06-native	Performance observations	Small-command execution overhead. Native Switchshell (direct)
+M07-native	Performance observations	CPU consumption per connection. Native Switchshell (direct)
+M08-native	Performance observations	Peak and steady-state memory. Native Switchshell (direct)
+M09-native	Performance observations	Idle bandwidth. Native Switchshell (direct)
+M10-native	Performance observations	Relay bandwidth consumption. Native Switchshell (direct)
+M11-native	Performance observations	Reconnection time. Native Switchshell (direct)
+M12-native	Performance observations	Performance degradation under concurrency. Native Switchshell (direct)
 M01-bridge-direct	Performance observations	Cold and warm connection establishment. Bridged, direct QUIC
 M02-bridge-direct	Performance observations	Time to first output byte. Bridged, direct QUIC
 M03-bridge-direct	Performance observations	Interactive round-trip latency. Bridged, direct QUIC

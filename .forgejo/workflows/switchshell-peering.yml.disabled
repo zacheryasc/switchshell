@@ -1,4 +1,4 @@
-name: switchboard peering verification
+name: switchshell peering verification
 
 on:
   push:
@@ -10,6 +10,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
 
       - name: Install Rust, coverage, and Lean toolchains
         run: |
@@ -23,4 +25,4 @@ jobs:
       - name: Verify peering
         run: |
           export PATH="$HOME/.elan/bin:$PATH"
-          apps/switchboard/verification/peering/ci.sh
+          verification/peering/ci.sh

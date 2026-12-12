@@ -301,7 +301,7 @@ def controls():
             "-o",
             "UserKnownHostsFile=/home/alice/wknown",
         ]
-        extra = {"SWITCHBOARD_SSH_NO_DIRECT": None}
+        extra = {"SWITCHSHELL_SSH_NO_DIRECT": None}
         cmd([SSH, "--explain", *base[1:], "-M", "-N", "laptop"], extra=extra)
         master = popen(base + ["-M", "-N", "laptop"], extra=extra, stderr=sp.PIPE)
         try:

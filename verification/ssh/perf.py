@@ -99,7 +99,7 @@ def snapshot(prior=None, seen_generation=0, minimum=0):
         re.search(r"Dashboard: (http://\S+/)", Path("/tmp/bob.log").read_text()).group(
             1
         )
-        + "api/view/switchboard/observability"
+        + "api/view/switchshell/observability"
     )
     until = clock() + 7
     while clock() < until:
@@ -266,7 +266,7 @@ def measure():
         f"Concurrent 1 MiB each way, exact echo {duplex:.2f} MiB/s per direction; {path}",
     )
     if stock:
-        row(10, "Stock SSH over loopback TCP has no Switchboard relay.", "N/A")
+        row(10, "Stock SSH over loopback TCP has no Switchshell relay.", "N/A")
     else:
 
         def relay_sum(obs):

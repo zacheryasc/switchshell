@@ -25,7 +25,7 @@ def dashboard(tier):
     while True:
         conn = HTTPConnection("127.0.0.1", int(port[1]), timeout=3)
         try:
-            conn.request("GET", "/api/view/switchboard/observability")
+            conn.request("GET", "/api/view/switchshell/observability")
             response = conn.getresponse()
             seen = marker in response.read()
         finally:

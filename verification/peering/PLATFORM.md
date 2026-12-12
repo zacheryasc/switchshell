@@ -16,7 +16,7 @@ evidence.
 - The ACL/connection/stream/session model is platform-independent; the gates
   are shared on every host.
 - **Kernel process containment is a Linux-only claim.** On non-Linux hosts the
-  containment boundary is the member account and the OS, not Switchboard. A
+  containment boundary is the member account and the OS, not Switchshell. A
   deployment that needs the Linux boundary must run Linux with the namespace
   helper.
 - The Linux namespace branch is not executed by the default CI host profile;

@@ -187,7 +187,7 @@ def worker():
             f = Path("node.log").read_text()
             url = (
                 re.findall(r"Dashboard: (http://\S+/)", f)[-1]
-                + "api/view/switchboard/observability"
+                + "api/view/switchshell/observability"
             )
             d = json.load(web.urlopen(url, timeout=3))
             return [
@@ -429,7 +429,7 @@ class Net:
                 with socket.create_connection((addr, 3340), timeout=3) as c:
                     print("RELAY TCP", c.getpeername())
             Path("/opt/sb/v6").mkdir(exist_ok=True)
-            os.link(SB, "/opt/sb/v6/switchboard")
+            os.link(SB, "/opt/sb/v6/switchshell")
             Path("/opt/sb/v6/bootstrap.json").write_text(
                 Path(BIN + "bootstrap.json")
                 .read_text()
@@ -444,7 +444,7 @@ class Net:
                 "start",
                 "node",
                 [
-                    "/opt/sb/v6/switchboard"
+                    "/opt/sb/v6/switchshell"
                     if self.sc == "mixed" and u == "bob"
                     else SB,
                     "--name",

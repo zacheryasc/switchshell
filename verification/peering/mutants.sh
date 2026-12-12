@@ -8,7 +8,7 @@
 #   MUTANTS_TIMEOUT   per-mutant cargo timeout, seconds (default: 180)
 set -euo pipefail
 cd "$(dirname "$0")"
-root=$(cd ../../../.. && pwd)
+root=$(cd ../.. && pwd)
 cd "$root"
 export TMPDIR="${TMPDIR:-/tmp}"
 mkdir -p "$TMPDIR"
@@ -86,14 +86,14 @@ only=${MUTANTS_TARGET:-all}
 
 if [[ "$only" == "all" || "$only" == "records" ]]; then
     run_target records distribution \
-        crates/distribution/src/peer_record.rs \
+        deps/swactor/crates/distribution/src/peer_record.rs \
         'PeerRecord::verify|PeerRecord::wins_over|PeerRecordStore::merge|PeerRecordStore::insert_local' \
         --lib peer_record || status=1
 fi
 
 if [[ "$only" == "all" || "$only" == "access" || "$only" == "acl" ]]; then
-    run_target access switchboard \
-        apps/switchboard/src/access.rs \
+    run_target access switchshell \
+        src/access.rs \
         'State::allows|State::is_admitted|State::authorized_for|Access::allows|Access::authorize_connection|Access::is_admitted|Access::load|Access::state_from_document|Access::grant|Access::revoke|Access::drop_peer|validate_label|watch_revocation' \
         --lib access:: -- \
         --skip runtime_peer_and_blocked_bounds_are_enforced \
@@ -101,8 +101,8 @@ if [[ "$only" == "all" || "$only" == "access" || "$only" == "acl" ]]; then
 fi
 
 if [[ "$only" == "all" || "$only" == "authority" || "$only" == "acl" ]]; then
-    run_target authority switchboard \
-        apps/switchboard/src/authority.rs \
+    run_target authority switchshell \
+        src/authority.rs \
         'connection_allowed|stream_allowed|session_allowed|effect_allowed|control_allowed|revocation_decision|Lifecycle::(open_connection|close_peer|connect|disconnect|acl_change|open_stream|start_stream|cancel_stream|begin_session|effect_session|control_session|cancel_session)' \
         --lib --test peering_oracle --test peering_trace -- \
         --skip runtime_peer_and_blocked_bounds_are_enforced \
@@ -111,7 +111,7 @@ fi
 
 echo "mutants: summary"
 cat "$summary"
-report_dir="$root/apps/switchboard/verification/peering/coverage"
+report_dir="$root/verification/peering/coverage"
 if (( status != 0 )); then
     rm -f "$report_dir/mutation-report.json"
     echo "mutants: critical-function survival is non-zero or a target did not complete" >&2

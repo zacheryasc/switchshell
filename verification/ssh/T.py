@@ -450,7 +450,7 @@ def test(i):
                 interrupt(tool, down)
     if i in (14, 15, 23):
         # Stock SFTP may return zero for a partial upload. Never accept that
-        # status from Switchboard, including SIGINT sent to the client alone.
+        # status from Switchshell, including SIGINT sent to the client alone.
         assert all(rc != 0 for rc in exits[1::2]), exits
         if i == 15:
             assert exits[::2] == exits[1::2], exits

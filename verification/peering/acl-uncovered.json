@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "files": {
-    "apps/switchboard/src/access.rs": [
+    "src/access.rs": [
       {
         "lines": "54",
         "class": "gap",
@@ -75,7 +75,7 @@
       {
         "lines": "1190-1203",
         "class": "test-only",
-        "reason": "crash-child body runs only when SWITCHBOARD_ACL_CRASH_DIR is set"
+        "reason": "crash-child body runs only when SWITCHSHELL_ACL_CRASH_DIR is set"
       },
       {
         "lines": "1471",
@@ -83,7 +83,7 @@
         "reason": "test failure branch for a missing label corpus"
       }
     ],
-    "apps/switchboard/src/admin.rs": [
+    "src/admin.rs": [
       {
         "lines": "137",
         "class": "gap",
@@ -125,7 +125,7 @@
         "reason": "assertion message is not evaluated when the malformed-envelope test passes"
       }
     ],
-    "apps/switchboard/src/bootstrap.rs": [
+    "src/bootstrap.rs": [
       {
         "lines": "40-45",
         "class": "gap",

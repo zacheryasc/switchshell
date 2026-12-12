@@ -199,7 +199,7 @@ comparator.
 `tests/peering_schema.rs` enforces the exhaustive handler trait.
 
 G1a is closed because production services drive the shared
-`switchboard::authority::Authority` lifecycle table, `tests/peering_trace.rs`
+`switchshell::authority::Authority` lifecycle table, `tests/peering_trace.rs`
 replays recorded production lifecycle transitions through `ReplayMain.lean`
 (`runtime.{trace,lifecycle}_mismatches = 0`), and `PRODUCTION_MAPPING.md` names
 every event and declared abstraction. `tests/peering_record_map.rs` compares

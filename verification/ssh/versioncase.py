@@ -1,4 +1,4 @@
-"""Real prior OpenSSH client and mixed Switchboard client/daemon builds."""
+"""Real prior OpenSSH client and mixed Switchshell client/daemon builds."""
 
 import hashlib
 import os
@@ -35,7 +35,7 @@ def client():
 
     nodes = Lab().start()
     try:
-        env = {"SWITCHBOARD_SSH_OPENSSH": str(older)}
+        env = {"SWITCHSHELL_SSH_OPENSSH": str(older)}
         banner = command(SSH, "-V", extra=env)
         command(SSH, "--explain", "-A", "laptop", "id -un", extra=env)
         session = command(SSH, "-A", "laptop", "id -un; exit 37", extra=env)
@@ -56,7 +56,7 @@ def client():
 
 
 def snapshot(user):
-    files = [".ssh/config", ".ssh/known_hosts", "data/switchboard/names.json"]
+    files = [".ssh/config", ".ssh/known_hosts", "data/switchshell/names.json"]
     return [
         hashlib.sha256((Path("/home") / user / f).read_bytes()).digest() for f in files
     ]
@@ -160,7 +160,7 @@ def remote_mismatch(old):
         (["-4"], "0x2"),
     ]:
         args = ["-F", "/home/alice/empty", *flags, "laptop", "id -un; exit 37"]
-        env = {"SWITCHBOARD_SSH_NO_DIRECT": None}
+        env = {"SWITCHSHELL_SSH_NO_DIRECT": None}
         explain = command(SSH, "--explain", *args, extra=env)
         actual = command(SSH, *args, extra=env)
         warning = f"peer lacks required native features {mask}".encode()

@@ -16,7 +16,7 @@ class Fixture(Lab):
         while (
             now() < until
             and self.procs[u].poll() is None
-            and not Path(f"/home/{u}/data/switchboard/control/terminal.sock").exists()
+            and not Path(f"/home/{u}/data/switchshell/control/terminal.sock").exists()
         ):
             time.sleep(0.1)
         print("node", u, self.procs[u].poll(), round(until - now(), 1))
@@ -306,7 +306,7 @@ def bridge():
     users = ["alice", "carol", "lone", "ltwo", "lthree"]
     for u in users[2:]:
         sp.run(["/usr/sbin/useradd", "-m", "-U", "-s", "/bin/sh", u], check=True)
-        run(["mkdir", "-p", ".ssh", "data/switchboard", "runtime"], u, check=True)
+        run(["mkdir", "-p", ".ssh", "data/switchshell", "runtime"], u, check=True)
         lab.names[u] = u
     lab.startrelay()
     lab.register(users + ["bob"])

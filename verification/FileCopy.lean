@@ -218,4 +218,4 @@ def main : IO Unit := do
       Switchboard.FileCopy.checkCase line
       checked := checked + 1
   if checked == 0 then throw (IO.userError "no copy cases")
-  IO.println s!"Switchboard copy model: {checked} histories passed"
+  IO.println s!"Switchshell copy model: {checked} histories passed"

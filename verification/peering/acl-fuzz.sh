@@ -58,9 +58,9 @@ if [ "$runtime_cases" -gt 0 ]; then
   echo "acl-fuzz.sh: replaying $runtime_cases generated cases through Rust"
   PEERING_CASES=$runtime_corpus PEERING_TRACE=cases/acl-runtime-retained.trace \
     lean --run ReplayMain.lean
-  root=$(cd ../../../.. && pwd)
+  root=$(cd ../.. && pwd)
   (cd "$root" &&
-    SWITCHBOARD_PEERING_CORPUS="$root/apps/switchboard/verification/peering/$runtime_corpus" \
-    SWITCHBOARD_PEERING_TRACE="$root/apps/switchboard/verification/peering/cases/acl-runtime-retained.trace" \
-    cargo test --locked -p switchboard --features fuzz --test peering_generated)
+    SWITCHSHELL_PEERING_CORPUS="$root/verification/peering/$runtime_corpus" \
+    SWITCHSHELL_PEERING_TRACE="$root/verification/peering/cases/acl-runtime-retained.trace" \
+    cargo test --locked -p switchshell --features fuzz --test peering_generated)
 fi

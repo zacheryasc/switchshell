@@ -898,7 +898,10 @@ mod tests {
         assert!(!snapshot.authorized_for(&retired, None));
         assert_eq!(snapshot.admitted(), vec![mixed]);
         assert_eq!(snapshot.label(&mixed), Some("backup"));
-        assert_eq!(snapshot.caps_owned(&mixed), BTreeSet::from([Capability::Copy]));
+        assert_eq!(
+            snapshot.caps_owned(&mixed),
+            BTreeSet::from([Capability::Copy])
+        );
         assert!(Capability::parse_list("shell,machine").is_err());
         assert!(serde_json::from_str::<Capability>(r#""machine""#).is_err());
     }

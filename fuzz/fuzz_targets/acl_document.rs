@@ -3,5 +3,5 @@
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {
-    let _ = switchboard::access::fuzz_document(data);
+    let _ = switchshell::access::fuzz_document(data);
 });

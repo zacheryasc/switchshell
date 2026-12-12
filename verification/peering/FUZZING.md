@@ -8,8 +8,8 @@ Three complementary lanes; none replaces the Lean model checking.
   `peering_generated` (production-backed stores and shared gate predicates;
   the connection/stream/session table is the conformance `Authority`).
 - `check.sh` / `check-bfs.sh`: Lean proofs and bounded closure.
-- `cargo test -p switchboard --test peering_oracle`: committed oracle cases.
-- `cargo nextest run -p switchboard`: binary tests include the component
+- `cargo test -p switchshell --test peering_oracle`: committed oracle cases.
+- `cargo nextest run -p switchshell`: binary tests include the component
   languages and the default mutation budget.
 
 ## Coverage limits
@@ -49,10 +49,10 @@ rejects are counted and dropped: the generator owns oracle expectations.
 
 Controls:
 
-- `SWITCHBOARD_COMPONENT_FUZZ_MUTATIONS` (default 64, max 65536)
-- `SWITCHBOARD_COMPONENT_FUZZ_MUTATION_SEED`
-- `SWITCHBOARD_COMPONENT_FUZZ_MUTATION_KINDS` (e.g. `frames,names,lifecycle,ipc`)
-- `SWITCHBOARD_PEERING_MUTATIONS` (typed ACL/record mutations, default 64)
+- `SWITCHSHELL_COMPONENT_FUZZ_MUTATIONS` (default 64, max 65536)
+- `SWITCHSHELL_COMPONENT_FUZZ_MUTATION_SEED`
+- `SWITCHSHELL_COMPONENT_FUZZ_MUTATION_KINDS` (e.g. `frames,names,lifecycle,ipc`)
+- `SWITCHSHELL_PEERING_MUTATIONS` (typed ACL/record mutations, default 64)
 
 Nightly runs 10k generic mutants over the cheap languages and 2k typed
 ACL/record mutants; `mutation-campaign` in the nightly workflow.
@@ -79,7 +79,7 @@ the nightly job runs all three.
 
 ## libFuzzer parser lane (nightly)
 
-`apps/switchboard/fuzz` is a cargo-fuzz workspace (not a root-workspace member)
+`fuzz` is a cargo-fuzz workspace (not a root-workspace member)
 over four byte parsers:
 
 | Target | Production source |
@@ -95,15 +95,15 @@ path (`fuzz/src/lib.rs`); the source is the production file, not a copy.
 Run locally:
 
 ```bash
-apps/switchboard/verification/peering/fuzz-libfuzzer.sh            # all targets, 60 s each
-apps/switchboard/verification/peering/fuzz-libfuzzer.sh peer_record
-PEERING_LIBFUZZER_SECONDS=600 apps/switchboard/verification/peering/fuzz-libfuzzer.sh
+verification/peering/fuzz-libfuzzer.sh            # all targets, 60 s each
+verification/peering/fuzz-libfuzzer.sh peer_record
+PEERING_LIBFUZZER_SECONDS=600 verification/peering/fuzz-libfuzzer.sh
 ```
 
 Committing a crash:
 
 ```bash
-apps/switchboard/verification/peering/fuzz-promote.sh <target> <artifact>
+verification/peering/fuzz-promote.sh <target> <artifact>
 ```
 
 The script copies the hash-named input into
@@ -114,7 +114,7 @@ the nightly job. Requires a nightly toolchain with `llvm-tools-preview` and
 
 ## Concurrency lane
 
-`cargo test -p switchboard --bin switchboard concurrency_` covers:
+`cargo test -p switchshell --bin switchshell concurrency_` covers:
 
 - 4 threads granting 16 peers through one `Access`: exact revision, no lost
   grants, and a durable reload;

@@ -24,7 +24,7 @@ import sys
 from pathlib import Path
 
 PEERING = Path(__file__).resolve().parent
-ROOT = PEERING.parents[3]
+ROOT = PEERING.parents[1]
 CASES = PEERING / "cases"
 OUT = PEERING / "coverage" / "oracle-metrics.json"
 BASELINE = PEERING / "oracle-baseline.json"
@@ -94,7 +94,7 @@ def model_kinds():
 
 
 def rust_kinds():
-    source = read(ROOT / "apps" / "switchboard" / "src" / "peering_schema.rs")
+    source = read(ROOT / "src" / "peering_schema.rs")
     marker = "pub const EVENT_KINDS"
     if marker not in source:
         return 0, []
@@ -170,7 +170,7 @@ def bfs_metrics():
 
 
 def full_state_compare():
-    support = read(ROOT / "apps" / "switchboard" / "tests" / "peering" / "support.rs")
+    support = read(ROOT / "crates" / "peering-support" / "src" / "support.rs")
     return (
         (CASES / "trace.tsv").exists()
         and "fn load_trace" in support
@@ -231,17 +231,15 @@ def lifecycle_mismatches():
 
 def lifecycle_production():
     """Production services own and drive the shared lifecycle table."""
-    authority = read(ROOT / "apps" / "switchboard" / "src" / "authority.rs")
-    shell = read(ROOT / "apps" / "switchboard" / "src" / "remote_shell.rs")
-    machine = read(ROOT / "apps" / "switchboard" / "src" / "machine" / "server.rs")
-    telemetry = read(ROOT / "apps" / "switchboard" / "src" / "telemetry_access.rs")
+    authority = read(ROOT / "src" / "authority.rs")
+    shell = read(ROOT / "src" / "remote_shell.rs")
+    telemetry = read(ROOT / "src" / "telemetry_access.rs")
     return all((
         "pub struct Lifecycle" in authority,
         "pub fn authorize_connection" in authority,
         "fn open_connection" in authority,
         "authority.authorize_connection" in shell,
         "authority.authorize_connection" in telemetry,
-        "authorize_connection(" in machine,
         "authority.begin_stream" in shell,
         "authority.begin_session" in shell,
     ))
@@ -294,9 +292,9 @@ def schema_parity():
 
 def production_predicates():
     sources = [
-        ROOT / "apps" / "switchboard" / "src" / "remote_shell.rs",
-        ROOT / "apps" / "switchboard" / "src" / "access.rs",
-        ROOT / "apps" / "switchboard" / "src" / "file_copy.rs",
+        ROOT / "src" / "remote_shell.rs",
+        ROOT / "src" / "access.rs",
+        ROOT / "src" / "file_copy.rs",
     ]
     text = "".join(read(path) for path in sources)
     needles = (

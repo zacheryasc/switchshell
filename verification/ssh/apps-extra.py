@@ -89,7 +89,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
         self.send_response(200)
         self.end_headers()
-        self.wfile.write(b"<title>via-switchboard-socks-verified</title>")
+        self.wfile.write(b"<title>via-switchshell-socks-verified</title>")
 
 
 def browser():
@@ -142,7 +142,7 @@ def browser():
                     p.wait(6)
                 r = run(cmd, timeout=30)
                 print("W07", active, r.returncode, r.stdout[:250], r.stderr[:550])
-                assert (b"via-switchboard-socks-verified" in r.stdout) == active
+                assert (b"via-switchshell-socks-verified" in r.stdout) == active
                 if active:
                     assert r.returncode == 0
         finally:

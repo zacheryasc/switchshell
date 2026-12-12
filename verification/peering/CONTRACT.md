@@ -106,7 +106,7 @@ are never dialed or authorized.
 - No mechanized Rust-to-Lean refinement. The conformance harness replays every
   `Spec.Event` constructor through the real ACL, record store, name bindings,
   and the shared gate predicates. Connection/stream/session lifecycle state is
-  held by `switchboard::authority::Authority`; production services own that
+  held by `switchshell::authority::Authority`; production services own that
   `Arc<Authority>` and drive the same table for accept, stream, and session
   transitions. This is model-oracle conformance over the production seam
   (`G1a`), not a mechanized refinement proof (`G1b`, Track E).
@@ -157,7 +157,7 @@ are never dialed or authorized.
 | Lean `Spec.step?` | semantic oracle, unbounded invariant |
 | `Access`, `PeerRecordStore`, `NameBindings` | real Rust stores |
 | ACL/admin/record/name decisions | real Rust paths |
-| `switchboard::authority::{stream_allowed,session_allowed,revocation_decision}` | shared production predicates |
+| `switchshell::authority::{stream_allowed,session_allowed,revocation_decision}` | shared production predicates |
 | connection/stream/session lifecycle table | production `Authority`, driven by shell/telemetry/machine services and the conformance adapter |
 | canonical state | full projection after every command (`cases/trace.tsv`) |
 | BFS | finite closure and exported transition corpus; each edge replayed with exact state |

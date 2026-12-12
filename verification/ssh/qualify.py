@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the Switchboard SSH release matrix in disposable, offline Linux containers."""
+"""Run the Switchshell SSH release matrix in disposable, offline Linux containers."""
 
 import argparse
 from collections import Counter, defaultdict
@@ -20,7 +20,7 @@ import network
 import sessions
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[3]
+ROOT = HERE.parents[1]
 STATUS = ("N/A", "PASS", "BLOCKED", "UNVERIFIED", "FAIL")
 CASES = {}
 for row in (HERE / "matrix.tsv").read_text().splitlines():
@@ -70,7 +70,7 @@ def build_bundle(image, work, binary):
     for name in ("Dfirst", "Dsecond"):
         checked(
             "target/debug/xtask",
-            "switchboard-bundle",
+            "switchshell-bundle",
             "--target",
             "x86_64-unknown-linux-gnu",
             "--binary",
@@ -179,7 +179,7 @@ class Matrix:
                         archive.add(path, path.name)
                     archive.add(HERE / script, "case.py")
                     archive.add(self.work / "relay", "relay")
-                    archive.add(self.work / binary, "bin/switchboard")
+                    archive.add(self.work / binary, "bin/switchshell")
                     if prior:
                         archive.add(self.work / "prior", "lanrelay")
                     if bundle:
@@ -280,18 +280,18 @@ def main():
             with (out / "dist-build.log").open("wb") as log:
                 checked(
                     "cargo",
-                    "switchboard-dist",
+                    "switchshell-dist",
                     env=dict(
                         os.environ, CARGO_TARGET_DIR=str(target), CARGO_BUILD_JOBS="5"
                     ),
                     stdout=log,
                     stderr=sp.STDOUT,
                 )
-            shutil.copy2(target / "switchboard-dist/switchboard", work / "dist")
+            shutil.copy2(target / "switchshell-dist/switchshell", work / "dist")
             ctx.record(
                 "D01",
                 "PASS",
-                "Fresh cargo switchboard-dist build: " + digest(work / "dist"),
+                "Fresh cargo switchshell-dist build: " + digest(work / "dist"),
             )
 
         def regular():
@@ -300,9 +300,9 @@ def main():
                 "build",
                 "--locked",
                 "-p",
-                "switchboard",
+                "switchshell",
                 "--bin",
-                "switchboard",
+                "switchshell",
                 "--example",
                 "ssh_qualification_relay",
                 "-p",
@@ -310,7 +310,7 @@ def main():
                 "--bin",
                 "xtask",
             )
-            shutil.copy2(ROOT / "target/debug/switchboard", work / "main")
+            shutil.copy2(ROOT / "target/debug/switchshell", work / "main")
             shutil.copy2(
                 ROOT / "target/debug/examples/ssh_qualification_relay", work / "relay"
             )

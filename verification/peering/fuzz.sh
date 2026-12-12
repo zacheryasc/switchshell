@@ -51,9 +51,9 @@ if [ "$runtime_cases" -gt 0 ]; then
     runtime_trace="${runtime_retained%.cases}.trace"
     PEERING_CASES=$runtime_retained PEERING_TRACE=$runtime_trace LEAN_PATH=. \
         lean --run ReplayMain.lean
-    root=$(cd ../../../.. && pwd)
+    root=$(cd ../.. && pwd)
     (cd "$root" &&
-        SWITCHBOARD_PEERING_CORPUS="$root/apps/switchboard/verification/peering/$runtime_retained" \
-        SWITCHBOARD_PEERING_TRACE="$root/apps/switchboard/verification/peering/$runtime_trace" \
-        cargo test --locked -p switchboard --features fuzz --test peering_generated)
+        SWITCHSHELL_PEERING_CORPUS="$root/verification/peering/$runtime_retained" \
+        SWITCHSHELL_PEERING_TRACE="$root/verification/peering/$runtime_trace" \
+        cargo test --locked -p switchshell --features fuzz --test peering_generated)
 fi

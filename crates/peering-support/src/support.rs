@@ -101,11 +101,7 @@ pub fn node_label(node: &PublicKey) -> u32 {
         .unwrap_or_else(|| u32::from(node.as_bytes()[0]))
 }
 
-const CAP_ORDER: [Capability; 3] = [
-    Capability::Shell,
-    Capability::Copy,
-    Capability::Telemetry,
-];
+const CAP_ORDER: [Capability; 3] = [Capability::Shell, Capability::Copy, Capability::Telemetry];
 
 fn caps_text(caps: &BTreeSet<Capability>) -> String {
     let ordered: Vec<&str> = CAP_ORDER
@@ -462,7 +458,9 @@ impl Harness {
                 let accepted = match t.next()? {
                     "none" => self.authority.connect(slot, peer_key(p), None),
                     "machine" => "machine".parse::<Capability>().is_ok(),
-                    other => self.authority.connect(slot, peer_key(p), Some(cap_from(other)?)),
+                    other => self
+                        .authority
+                        .connect(slot, peer_key(p), Some(cap_from(other)?)),
                 };
                 if accepted == deny {
                     return Err(format!("connect expectation mismatch: {line}"));

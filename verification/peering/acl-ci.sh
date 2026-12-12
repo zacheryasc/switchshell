@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # ACL gate end to end. Run this from a clean checkout:
 #
-#   apps/switchboard/verification/peering/acl-ci.sh
-#   PEERING_ACL_FULL=1 apps/switchboard/verification/peering/acl-ci.sh
+#   verification/peering/acl-ci.sh
+#   PEERING_ACL_FULL=1 verification/peering/acl-ci.sh
 #
 # It builds the Lean model, runs the ACL quotient closure, generates and
 # replays the ACL fuzz corpus, replays the ACL oracle/conformance/trace tests,
@@ -13,16 +13,16 @@
 # small PR bound.
 set -euo pipefail
 cd "$(dirname "$0")"
-root=$(cd ../../../.. && pwd)
+root=$(cd ../.. && pwd)
 
 ./check.sh
-(cd "$root" && cargo test --locked -p switchboard --test peering_watcher)
-(cd "$root" && cargo test --locked -p switchboard --lib access:: -- \
+(cd "$root" && cargo test --locked -p switchshell --test peering_watcher)
+(cd "$root" && cargo test --locked -p switchshell --lib access:: -- \
     --skip runtime_peer_and_blocked_bounds_are_enforced \
     --skip commit_crash_child)
-(cd "$root" && cargo test --locked -p switchboard --test peering_oracle)
-(cd "$root" && cargo test --locked -p switchboard --test peering_conformance)
-(cd "$root" && cargo test --locked -p switchboard --test peering_trace)
+(cd "$root" && cargo test --locked -p switchshell --test peering_oracle)
+(cd "$root" && cargo test --locked -p switchshell --test peering_conformance)
+(cd "$root" && cargo test --locked -p switchshell --test peering_trace)
 if [ "${PEERING_ACL_FULL:-0}" = "1" ]; then
   ./acl-bfs.sh
   PEERING_ACL_BOUNDS=2,4,1,1,2 PEERING_ACL_TIMEOUT=90 \
