@@ -1,0 +1,27 @@
+{
+  "source_artifact": "switchboard-e2e-31028-1795046789300808001",
+  "source_plan_sha256": "87950201fa17de07bece4546054788f577b20610907259419cbf141858349a5c",
+  "builds": [
+    {
+      "role": "switchboard",
+      "sha256": "b5776bcbcaf62d9ec7306840b3b4abdf2dde6bac298695cf145194355e041bc8"
+    }
+  ],
+  "original_failure": {
+    "class": "product",
+    "invariant": "exit-status",
+    "role": "client",
+    "detail": "expected 48, got exit status: 1; large binary stderr omitted from this sanitized summary",
+    "case": 13,
+    "step": 384,
+    "detail_sha256": "7479410c6a675c3180b3693b76d6b989af95f653747172671de43f16f87498a1"
+  },
+  "original_cleanup": {
+    "complete": true,
+    "processes_killed": 0,
+    "containers_removed": 0,
+    "errors": []
+  },
+  "contract": "apps/switchboard/SWITCHBOARD_SPEC.md: pipe byte conservation, real exit status, independent concurrent sessions",
+  "selection": "Exact independent case 13, including all action IDs, prerequisites, payloads, expected bytes and budgets. No private state. Failure detail is summarized and hash-bound above."
+}

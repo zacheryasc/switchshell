@@ -1,6 +1,9 @@
 # Source: swactor@77cb0a86920fbdd6b786b30a371a9182dd25dfe9eecc51e330082ac631b5f64c
+# curated: sanitized regression plans and outcomes named by the source ledger, ignored by Swactor's global corpus rule
 # move: application-owned; share: copy or adapt; extract: selected sections; park: remain in Swactor
 Action	Source	Destination
+curated	tools/switchboard-e2e-fuzz/corpus/large-stream/	tools/e2e-fuzz/corpus/large-stream/
+curated	tools/switchboard-e2e-fuzz/corpus/one-byte-input/	tools/e2e-fuzz/corpus/one-byte-input/
 extract	README.md	README.md
 extract	docs/development.md	docs/
 move	.forgejo/workflows/switchboard-peering-nightly.yml	.forgejo/workflows/switchshell-peering-nightly.yml.disabled

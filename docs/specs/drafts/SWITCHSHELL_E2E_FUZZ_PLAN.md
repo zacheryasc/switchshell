@@ -69,7 +69,7 @@ Representative complementary suites include process `src/output_tests.rs` and `t
 
 ### Myelin precedent
 
-Adopt the approach in [`tools/myelin-e2e-fuzz/src`](../../../deps/swactor/tools/myelin-e2e-fuzz/src): typed cases (`ir.rs`), deterministic generation (`corpus.rs`), independent invariants (`oracle.rs`), planned versus completed coverage (`coverage.rs`), replay/reduction (`shrink.rs`, `diagnosis.rs`), and bounded lifecycle/evidence (`budget.rs`, `evidence.rs`, `runner.rs`).
+Adopt the approach in Swactor's `tools/myelin-e2e-fuzz/src`: typed cases (`ir.rs`), deterministic generation (`corpus.rs`), independent invariants (`oracle.rs`), planned versus completed coverage (`coverage.rs`), replay/reduction (`shrink.rs`, `diagnosis.rs`), and bounded lifecycle/evidence (`budget.rs`, `evidence.rs`, `runner.rs`).
 
 Do **not** import `ClusterHarness`, paid provisioning, Myelin namespace/process models, binding qualification, fixed five-node phases, or Myelin case counts.
 

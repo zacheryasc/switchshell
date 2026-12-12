@@ -166,7 +166,7 @@ request write is attempted, transport failure MUST NOT trigger an automatic retr
   replacement, interrupted-copy recovery, filesystem metadata or SFTP support.
 
 Process adapter stream ownership and platform details are defined in
-[`SWACTOR_MANAGED_PROCESS_SPEC.md`](../../deps/swactor/crates/process/SWACTOR_MANAGED_PROCESS_SPEC.md).
+[`SWACTOR_MANAGED_PROCESS_SPEC.md`](../deps/swactor/crates/process/SWACTOR_MANAGED_PROCESS_SPEC.md).
 The generic actor-output API is unordered; clients needing stream order must use
 an explicit stream rather than assume the actor API provides it.
 

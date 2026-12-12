@@ -1,0 +1,511 @@
+{
+  "schema_version": 1,
+  "generator_version": 1,
+  "seed": 1526997030,
+  "profile": "regression",
+  "lane": "linux",
+  "limits": {
+    "campaign_seconds": 900,
+    "case_seconds": 420,
+    "operation_seconds": 45,
+    "cleanup_seconds": 20,
+    "evidence_bytes": 234881024,
+    "stream_bytes": 8388608,
+    "max_processes": 64
+  },
+  "cases": [
+    {
+      "id": 13,
+      "requires": [],
+      "nodes": [
+        {
+          "id": 0,
+          "name": "operator"
+        },
+        {
+          "id": 1,
+          "name": "alpha"
+        },
+        {
+          "id": 2,
+          "name": "beta"
+        }
+      ],
+      "steps": [
+        {
+          "id": 370,
+          "requires": [],
+          "action": {
+            "kind": "start",
+            "node": 1
+          }
+        },
+        {
+          "id": 371,
+          "requires": [
+            370
+          ],
+          "action": {
+            "kind": "start",
+            "node": 2
+          }
+        },
+        {
+          "id": 372,
+          "requires": [
+            371
+          ],
+          "action": {
+            "kind": "start",
+            "node": 0
+          }
+        },
+        {
+          "id": 373,
+          "requires": [
+            372
+          ],
+          "action": {
+            "kind": "membership",
+            "node": 1,
+            "alive": true
+          }
+        },
+        {
+          "id": 374,
+          "requires": [
+            373
+          ],
+          "action": {
+            "kind": "membership",
+            "node": 2,
+            "alive": true
+          }
+        },
+        {
+          "id": 375,
+          "requires": [
+            374
+          ],
+          "action": {
+            "kind": "open",
+            "session": 45,
+            "node": 1,
+            "selector": {
+              "kind": "name",
+              "value": "alpha"
+            }
+          }
+        },
+        {
+          "id": 376,
+          "requires": [
+            375
+          ],
+          "action": {
+            "kind": "send",
+            "session": 45,
+            "recipe": {
+              "kind": "hold",
+              "marker": "hold-11"
+            },
+            "chunk": 1
+          }
+        },
+        {
+          "id": 377,
+          "requires": [
+            376
+          ],
+          "action": {
+            "kind": "observe",
+            "session": 45,
+            "stream": "stdout",
+            "marker": "hold-11"
+          }
+        },
+        {
+          "id": 378,
+          "requires": [
+            377
+          ],
+          "action": {
+            "kind": "open",
+            "session": 46,
+            "node": 2,
+            "selector": {
+              "kind": "public-id"
+            }
+          }
+        },
+        {
+          "id": 379,
+          "requires": [
+            378
+          ],
+          "action": {
+            "kind": "send",
+            "session": 46,
+            "recipe": {
+              "kind": "hold",
+              "marker": "sibling-11"
+            },
+            "chunk": 3
+          }
+        },
+        {
+          "id": 380,
+          "requires": [
+            379
+          ],
+          "action": {
+            "kind": "observe",
+            "session": 46,
+            "stream": "stdout",
+            "marker": "sibling-11"
+          }
+        },
+        {
+          "id": 381,
+          "requires": [
+            380
+          ],
+          "action": {
+            "kind": "open",
+            "session": 47,
+            "node": 2,
+            "selector": {
+              "kind": "public-id"
+            }
+          }
+        },
+        {
+          "id": 382,
+          "requires": [
+            381
+          ],
+          "action": {
+            "kind": "send",
+            "session": 47,
+            "recipe": {
+              "kind": "binary",
+              "length": 524289,
+              "offset": 43,
+              "exit": 48
+            },
+            "chunk": 4096
+          }
+        },
+        {
+          "id": 383,
+          "requires": [
+            382
+          ],
+          "action": {
+            "kind": "eof",
+            "session": 47
+          }
+        },
+        {
+          "id": 384,
+          "requires": [
+            383
+          ],
+          "action": {
+            "kind": "expect",
+            "session": 47,
+            "code": 48,
+            "stdout": {
+              "kind": "pattern",
+              "value": {
+                "length": 524289,
+                "offset": 43,
+                "reverse": false
+              }
+            },
+            "stderr": {
+              "kind": "pattern",
+              "value": {
+                "length": 524289,
+                "offset": 43,
+                "reverse": true
+              }
+            }
+          }
+        },
+        {
+          "id": 385,
+          "requires": [
+            384
+          ],
+          "action": {
+            "kind": "send",
+            "session": 45,
+            "recipe": {
+              "kind": "release",
+              "text": "release",
+              "exit": 0
+            },
+            "chunk": 3
+          }
+        },
+        {
+          "id": 386,
+          "requires": [
+            385
+          ],
+          "action": {
+            "kind": "eof",
+            "session": 45
+          }
+        },
+        {
+          "id": 387,
+          "requires": [
+            386
+          ],
+          "action": {
+            "kind": "expect",
+            "session": 45,
+            "code": 0,
+            "stdout": {
+              "kind": "bytes",
+              "value": [
+                104,
+                111,
+                108,
+                100,
+                45,
+                49,
+                49,
+                10
+              ]
+            },
+            "stderr": {
+              "kind": "empty"
+            }
+          }
+        },
+        {
+          "id": 388,
+          "requires": [
+            387
+          ],
+          "action": {
+            "kind": "stop",
+            "node": 1,
+            "abrupt": true
+          }
+        },
+        {
+          "id": 389,
+          "requires": [
+            388
+          ],
+          "action": {
+            "kind": "start",
+            "node": 1
+          }
+        },
+        {
+          "id": 390,
+          "requires": [
+            389
+          ],
+          "action": {
+            "kind": "membership",
+            "node": 1,
+            "alive": true
+          }
+        },
+        {
+          "id": 391,
+          "requires": [
+            390
+          ],
+          "action": {
+            "kind": "send",
+            "session": 46,
+            "recipe": {
+              "kind": "release",
+              "text": "release",
+              "exit": 0
+            },
+            "chunk": 3
+          }
+        },
+        {
+          "id": 392,
+          "requires": [
+            391
+          ],
+          "action": {
+            "kind": "eof",
+            "session": 46
+          }
+        },
+        {
+          "id": 393,
+          "requires": [
+            392
+          ],
+          "action": {
+            "kind": "expect",
+            "session": 46,
+            "code": 0,
+            "stdout": {
+              "kind": "bytes",
+              "value": [
+                115,
+                105,
+                98,
+                108,
+                105,
+                110,
+                103,
+                45,
+                49,
+                49,
+                10
+              ]
+            },
+            "stderr": {
+              "kind": "empty"
+            }
+          }
+        },
+        {
+          "id": 394,
+          "requires": [
+            393
+          ],
+          "action": {
+            "kind": "open",
+            "session": 48,
+            "node": 1,
+            "selector": {
+              "kind": "name",
+              "value": "alpha"
+            }
+          }
+        },
+        {
+          "id": 395,
+          "requires": [
+            394
+          ],
+          "action": {
+            "kind": "send",
+            "session": 48,
+            "recipe": {
+              "kind": "hold",
+              "marker": "retained-11"
+            },
+            "chunk": 4096
+          }
+        },
+        {
+          "id": 396,
+          "requires": [
+            395
+          ],
+          "action": {
+            "kind": "observe",
+            "session": 48,
+            "stream": "stdout",
+            "marker": "retained-11"
+          }
+        },
+        {
+          "id": 397,
+          "requires": [
+            396
+          ],
+          "action": {
+            "kind": "send",
+            "session": 48,
+            "recipe": {
+              "kind": "release",
+              "text": "release",
+              "exit": 0
+            },
+            "chunk": 3
+          }
+        },
+        {
+          "id": 398,
+          "requires": [
+            397
+          ],
+          "action": {
+            "kind": "eof",
+            "session": 48
+          }
+        },
+        {
+          "id": 399,
+          "requires": [
+            398
+          ],
+          "action": {
+            "kind": "expect",
+            "session": 48,
+            "code": 0,
+            "stdout": {
+              "kind": "bytes",
+              "value": [
+                114,
+                101,
+                116,
+                97,
+                105,
+                110,
+                101,
+                100,
+                45,
+                49,
+                49,
+                10
+              ]
+            },
+            "stderr": {
+              "kind": "empty"
+            }
+          }
+        },
+        {
+          "id": 400,
+          "requires": [
+            399
+          ],
+          "action": {
+            "kind": "forget",
+            "name": "alpha"
+          }
+        },
+        {
+          "id": 401,
+          "requires": [
+            400
+          ],
+          "action": {
+            "kind": "forget",
+            "name": "alpha"
+          }
+        }
+      ],
+      "baseline_nodes": [
+        0,
+        1,
+        2
+      ],
+      "required": [
+        "recovery",
+        "names",
+        "pipes",
+        "concurrency"
+      ],
+      "retained_sessions": []
+    }
+  ]
+}

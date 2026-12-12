@@ -1,0 +1,26 @@
+{
+  "source_artifact": "sbe-stress-3",
+  "source_plan_sha256": "21caf2e9de769dfc91a65ab66c5af19d6c40094f910f6ee06e72e8f01817f864",
+  "builds": [
+    {
+      "role": "switchboard",
+      "sha256": "b5776bcbcaf62d9ec7306840b3b4abdf2dde6bac298695cf145194355e041bc8"
+    }
+  ],
+  "original_failure": {
+    "class": "product",
+    "invariant": "stdin-delivery",
+    "role": "client",
+    "detail": "Broken pipe (os error 32)",
+    "case": 2,
+    "step": 30
+  },
+  "original_cleanup": {
+    "complete": true,
+    "processes_killed": 0,
+    "containers_removed": 0,
+    "errors": []
+  },
+  "contract": "apps/switchboard/SWITCHBOARD_SPEC.md: pipe byte conservation, real exit status, independent concurrent sessions",
+  "selection": "Exact independent failing case; all action IDs, prerequisites, payload recipes, expected bytes and resource budgets unchanged. No keys, private ownership state or host paths retained."
+}
