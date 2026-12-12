@@ -11,7 +11,7 @@ use std::path::Path;
 use std::process::Command;
 
 use distribution::peer_record::{PeerRecord, PeerRecordStore};
-use switchboard_peering_support::support;
+use switchshell_peering_support::support;
 
 fn record(p: u32, revision: u64, label: &str, issued_at: u64) -> PeerRecord {
     PeerRecord::signed(

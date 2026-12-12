@@ -3,7 +3,7 @@
 //! harness.
 //!
 //! The ACL remains the only source of authority. [`Authority`] owns the real
-//! [`Access`] store and a [`Lifecycle`]; the shell, telemetry, machine and copy
+//! [`Access`] store and a [`Lifecycle`]; the shell, telemetry and copy
 //! services call the same methods the oracle harness calls. Canonical-state
 //! formatting and model key numbering live in the test adapter, not here.
 

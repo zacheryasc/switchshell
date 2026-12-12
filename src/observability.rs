@@ -22,8 +22,8 @@ use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use swactor_engine::{EngineHandle, TaskSpawner};
-use switchboard::access::{Access, Capability};
-use switchboard::browser_auth::BrowserAuth;
+use switchshell::access::{Access, Capability};
+use switchshell::browser_auth::BrowserAuth;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::sync::{Semaphore, watch};
 
@@ -759,7 +759,7 @@ impl Observability {
     ) -> Self {
         let state = tempfile::tempdir().expect("temporary observability state");
         let node = iroh::SecretKey::generate().public();
-        let access = switchboard::access::Access::load(
+        let access = switchshell::access::Access::load(
             state.path(),
             node,
             std::collections::BTreeSet::new(),
@@ -769,8 +769,8 @@ impl Observability {
             .grant(
                 operator,
                 Some(std::collections::BTreeSet::from([
-                    switchboard::access::Capability::Telemetry,
-                    switchboard::access::Capability::Shell,
+                    switchshell::access::Capability::Telemetry,
+                    switchshell::access::Capability::Shell,
                 ])),
                 None,
             )

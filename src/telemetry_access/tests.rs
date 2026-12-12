@@ -2,8 +2,8 @@ use super::*;
 use std::collections::BTreeSet;
 
 use iroh::PublicKey;
-use switchboard::access::{Access, Capability};
-use switchboard::authority::Authority;
+use switchshell::access::{Access, Capability};
+use switchshell::authority::Authority;
 
 use crate::observability::Observability;
 use dashboard::DashboardConfig;

@@ -1,4 +1,4 @@
-# Switchboard component fuzz coverage ledger
+# Switchshell component fuzz coverage ledger
 
 Status: implementation evidence for the component IRs. Commands below were run
 on Linux x86-64. This ledger is not a claim about Windows-native console,
@@ -8,23 +8,23 @@ production relay/TLS policy, or exhaustive scheduler exploration.
 
 | Crate | Command | Notes |
 |---|---|---|
-| `distribution` | `cargo test --locked -p distribution --test fuzz_ir -- --nocapture` | event, admission, classic SWIM, wire |
-| `swactor-process` | `cargo test --locked -p swactor-process --lib fuzz_ir -- --nocapture` | isolated native worker; Linux |
-| `telemetry` | `cargo test --locked -p telemetry --test fuzz_ir -- --nocapture` | catalog, subscription, ingest, wire |
-| `dashboard` | `cargo test --locked -p dashboard --lib fuzz_ir -- --nocapture` | explorer, fleet, provisioning, HTTP/SSE |
-| `iroh-driver` | `cargo test --locked -p iroh-driver --no-default-features --lib fuzz_ir -- --nocapture` | real endpoints/QUIC where the lane supports it |
-| `switchboard` | `cargo test --locked -p switchboard --bin switchboard fuzz_ir -- --nocapture` | frames, names, IPC/terminal, lifecycle |
-| E2E | `cargo test --locked -p switchboard --test fleet production_fleet_and_seeded_chaos -- --nocapture` | production CLI/daemon path |
+| `distribution` | `cargo test --locked --manifest-path deps/swactor/Cargo.toml -p distribution --test fuzz_ir -- --nocapture` | event, admission, classic SWIM, wire |
+| `swactor-process` | `cargo test --locked --manifest-path deps/swactor/Cargo.toml -p swactor-process --lib fuzz_ir -- --nocapture` | isolated native worker; Linux |
+| `telemetry` | `cargo test --locked --manifest-path deps/swactor/Cargo.toml -p telemetry --test fuzz_ir -- --nocapture` | catalog, subscription, ingest, wire |
+| `dashboard` | `cargo test --locked --manifest-path deps/swactor/Cargo.toml -p dashboard --lib fuzz_ir -- --nocapture` | explorer, fleet, provisioning, HTTP/SSE |
+| `iroh-driver` | `cargo test --locked --manifest-path deps/swactor/Cargo.toml -p iroh-driver --no-default-features --lib fuzz_ir -- --nocapture` | real endpoints/QUIC where the lane supports it |
+| `switchshell` | `cargo test --locked -p switchshell --bin switchshell fuzz_ir -- --nocapture` | frames, names, IPC/terminal, lifecycle |
+| E2E | `cargo test --locked -p switchshell --test fleet production_fleet_and_seeded_chaos -- --nocapture` | production CLI/daemon path |
 
 Controls follow the `<PREFIX>_FUZZ_{SEED,CASES,REPLAY,CORPUS_DIR,ARTIFACT_DIR}`
 shape. `CASES` is per-language for distribution/telemetry/dashboard, additional
 generated programs after the stable corpus for process, and additional programs
-for driver/switchboard. Replay consumes a materialized JSON case and never
+for driver/switchshell. Replay consumes a materialized JSON case and never
 regenerates it from the seed.
 
 ## Reconciliation evidence (2026-11-18)
 
-The [reconciliation handoff](../../drafts/SWITCHBOARD_FUZZ_RECONCILIATION.md)
+The [reconciliation handoff](../../drafts/SWITCHSHELL_FUZZ_RECONCILIATION.md)
 tracks the findings and their acceptance criteria. Historical campaign results
 below do not replace the focused results recorded here.
 
@@ -36,18 +36,18 @@ below do not replace the focused results recorded here.
 | Process `output::fuzz_ir`, serial | 8 tests passed, including real gated-stop completion and causal reduction | `/tmp/process-f03-tests.log` |
 | Driver, no default features | 10 tests / 34 programs passed; empty/irrelevant obligations rejected and alternate final replay not reproduced | `/tmp/sbr-driver-tests.log` |
 | Compiler-policy contracts | 2 tests passed, including allowed offline fixture operations and forbidden actors/unrelated packages/scheduling/minting/timing | `/tmp/sbr-final-policy.log` |
-| Switchboard local, required support | 10 tests passed; 53 attempted / 53 completed / 0 unsupported | `/tmp/sbr-final-local.log` |
+| Switchshell local, required support | 10 tests passed; 53 attempted / 53 completed / 0 unsupported | `/tmp/sbr-final-local.log` |
 | E2E harness contracts | 34 tests passed, including retained prefixes, bounded recovery, capture failures and frozen-input identity | `/tmp/sbr-e2e-lib-tests.log` |
 | Final Wine teardown/capture contracts | 4 tests passed; timed-out removal requires absence proof, failed/foreign/still-present observations cannot pass, and workload/capture/cleanup outcomes stay separate | `/tmp/sbr-final-wine-tests.log` |
 | Live large-plan run | 2,146,048-byte saved plan passed; largest journal record 3,018 bytes; clean cleanup | `/tmp/sbr-large-envelope` |
 | Exact-build mismatch | Rejected as `Setup/replay-build (frozen-input)` before journal/workload creation | `/tmp/sbr-exact-build-rejection` |
 | Windows GNU preparation | Both release executables built with the policy wrapper enabled; combined debug build failed upstream PE export-ordinal limit | `/tmp/sbr-windows-release-build.log`, `/tmp/sbr-windows-build.log` |
-| Non-Linux Unix test compilation | `cargo check --locked -p switchboard --bin switchboard --tests --target x86_64-unknown-freebsd` passed; no FreeBSD runtime claim | `/tmp/sbr-final-freebsd.log` |
+| Non-Linux Unix test compilation | `cargo check --locked -p switchshell --bin switchshell --tests --target x86_64-unknown-freebsd` passed; no FreeBSD runtime claim | `/tmp/sbr-final-freebsd.log` |
 | Linux retained fixture | Two-case soak, full saved replay and dependent case-2 selection passed; all retained obligations complete; clean cleanup | `/tmp/sbr-linux-{soak,full-replay,selected-replay}` |
 | Linux independent replay-profile cases | Both startup-only cases passed with distinct per-fixture identities and clean cleanup | `/tmp/sbr-linux-fresh` |
 | Windows component unsupported reporting, Wine 10/Xvfb | Actual saved replay: 1 attempted / 0 completed / 1 unsupported; required-support campaign: 22 / 21 / 1. Both exited 101 as required, not success | `/tmp/sbr-unsupported-xvfb.log`, `/tmp/sbr-required-xvfb.log` |
-| Earlier full Linux regression | **Incomplete**: fixed case hit its 420-second bound at `DuplicateNames`; 11/17 fixed actions completed; generated cases not reached | `/tmp/sbr-fleet.log`, `/tmp/switchboard-e2e-19912-1795054784622342661` |
-| Isolated full Linux regression | **Passed**: 17/17 fixed actions, 12/12 generated cases (32 steps each), all 13 coverage labels; clean cleanup; identical saved plan and limits | `/tmp/sbr-fleet-isolated.log`, `/tmp/switchboard-e2e-11517-1795057473882526306` |
+| Earlier full Linux regression | **Incomplete**: fixed case hit its 420-second bound at `DuplicateNames`; 11/17 fixed actions completed; generated cases not reached | `/tmp/sbr-fleet.log`, `/tmp/switchshell-e2e-19912-1795054784622342661` |
+| Isolated full Linux regression | **Passed**: 17/17 fixed actions, 12/12 generated cases (32 steps each), all 13 coverage labels; clean cleanup; identical saved plan and limits | `/tmp/sbr-fleet-isolated.log`, `/tmp/switchshell-e2e-11517-1795057473882526306` |
 | Initial Wine attempt | Member startup predicate deadline, then Docker API/cleanup timeouts; later ownership-validated cleanup completed without errors | `/tmp/sbr-wine-soak`, `/tmp/sbr-wine-cleanup-final.log` |
 | Earlier Wine retained soak after Docker recovery | Both cases passed with the same held session and clean cleanup | `/tmp/sbr-wine-v2-soak` |
 | Earlier Wine full/selected saved replay | Both case histories completed, including the producer prefix; final helper exit 1 made both runs **non-success** | `/tmp/sbr-wine-v2-{full,selected}` |
@@ -143,23 +143,23 @@ separately from the original case/failure/observations.
 
 ## Telemetry
 
-See `crates/telemetry/tests/fuzz_ir/README.md` for the full 13-invariant map and
+See `deps/swactor/crates/telemetry/tests/fuzz_ir/README.md` for the full 13-invariant map and
 the four language descriptions. The runner retains original/minimal cases and
 corrupted-history oracle-negative regressions.
 
 ## Dashboard
 
-See `crates/dashboard/README.md` for the explorer/fleet/http/provisioning
+See `deps/swactor/crates/dashboard/README.md` for the explorer/fleet/http/provisioning
 language map and the 11-invariant mapping. The provisioning profile covers
 synthetic Myelin pre-join cards, phase/log routing, joins, terminal removal and
 late-log suppression. A real-listener browser smoke is
-`crates/dashboard/examples/fuzz_browser_smoke.rs`; observed Chromium evidence:
+`deps/swactor/crates/dashboard/examples/fuzz_browser_smoke.rs`; observed Chromium evidence:
 fleet page title/nav, `0 provisioning · 1 live · 0 stale`, node `browser-node`
 life 7, label `browser-smoke`, `1 actors`.
 
 ## Driver
 
-`cargo test --locked -p iroh-driver --no-default-features --lib fuzz_ir -- --nocapture`
+`cargo test --locked --manifest-path deps/swactor/Cargo.toml -p iroh-driver --no-default-features --lib fuzz_ir -- --nocapture`
 passes 10 tests / 34 programs in the reconciliation run above. Languages cover real endpoint/peer lifecycle
 (admission, generations, stale eviction, restart/replacement, shutdown), real
 actor carrier traffic (carrier binding, failed admission, fresh work after
@@ -180,9 +180,9 @@ is retained with observations; reductions cannot discard a required check.
 `minimal-replay.json` contains the actual final outcome and matches reproduction
 only against the original invariant/class/causal role, never merely `is_err()`.
 
-## Switchboard local
+## Switchshell local
 
-`cargo test --locked -p switchboard --bin switchboard fuzz_ir -- --nocapture`
+`cargo test --locked -p switchshell --bin switchshell fuzz_ir -- --nocapture`
 completed all 53 programs. The reconciliation checks above cover all 10 tests
 across the focused run and corrected reducer test. Languages cover independent frame fields and
 partial reads, pipe/terminal session pumps with real children and status,
@@ -203,11 +203,11 @@ Ready is an error; Ready followed by EOF without status is also an error;
 Ready/Exit and remote startup errors retain their distinct outcomes.
 Unsupported replay is non-success, never a product failure to shrink. Optional
 campaigns report attempted/completed/unsupported separately;
-`SWITCHBOARD_COMPONENT_FUZZ_REQUIRE_SUPPORTED=1` requires every selected case.
+`SWITCHSHELL_COMPONENT_FUZZ_REQUIRE_SUPPORTED=1` requires every selected case.
 
 ### Native exec extension
 
-The Switchboard frame and session languages now include direct exec. The frame
+The Switchshell frame and session languages now include direct exec. The frame
 model independently encodes/decodes executable and argument boundaries, rejects
 malformed/count/length/NUL/trailing-data cases, and retains bounded generation,
 replay and reduction. Session programs drive the real `Service::request` and
@@ -219,16 +219,16 @@ the exec oracles. Generator version is 2; saved version-1-schema cases still rep
 Verification on Linux:
 
 ```sh
-SWITCHBOARD_COMPONENT_FUZZ_SEED=20261119 \
-SWITCHBOARD_COMPONENT_FUZZ_CASES=16 \
-SWITCHBOARD_COMPONENT_FUZZ_REQUIRE_SUPPORTED=1 \
-SWITCHBOARD_COMPONENT_FUZZ_CORPUS_DIR=/tmp/switchboard-exec-ir-corpus \
-  cargo test --locked -p switchboard --bin switchboard -- --nocapture
+SWITCHSHELL_COMPONENT_FUZZ_SEED=20261119 \
+SWITCHSHELL_COMPONENT_FUZZ_CASES=16 \
+SWITCHSHELL_COMPONENT_FUZZ_REQUIRE_SUPPORTED=1 \
+SWITCHSHELL_COMPONENT_FUZZ_CORPUS_DIR=/tmp/switchshell-exec-ir-corpus \
+  cargo test --locked -p switchshell --bin switchshell -- --nocapture
 ```
 
 Observed: 44 tests passed; 167/167 behavioral programs completed with no
 unsupported cases. Saved cases and observations:
-`/tmp/switchboard-exec-ir-corpus/switchboard-component-491-1795112127362261071`.
+`/tmp/switchshell-exec-ir-corpus/switchshell-component-491-1795112127362261071`.
 
 An isolated native CLI smoke run also passed 25 checks using disposable operator
 and member identities and a private loopback relay. It exercised literal argv,
@@ -263,7 +263,7 @@ remote shell's exit 76 with client exit 1. `shell_cli::forward_input` now treats
 BrokenPipe like the daemon-side input pump (receive owns the real exit); a
 single-case replay `/tmp/sbe-case3-fix` completed all five required labels and
 cleanup in 12.9 s. The final default regression
-`/tmp/switchboard-e2e-6651-1795051712746153033` passed all 13 cases and all 13
+`/tmp/switchshell-e2e-6651-1795051712746153033` passed all 13 cases and all 13
 coverage labels with clean reported cleanup in 468 s. E2E artifacts retain
 frozen build hashes, plan, journal, per-case coverage and raw lane logs.
 
@@ -274,7 +274,7 @@ Cleanup completed; the remaining fixed obligations and generated cases were
 not completed in that run.
 
 The isolated full acceptance run
-`/tmp/switchboard-e2e-11517-1795057473882526306` passed in 482.30 s:
+`/tmp/switchshell-e2e-11517-1795057473882526306` passed in 482.30 s:
 17/17 fixed actions (215.409 s), 12/12 generated cases with 32 steps each,
 and all 13 coverage labels. Cleanup reported no errors or killed leftovers.
 The materialized plan exactly matches the earlier failed run:
@@ -345,7 +345,7 @@ may remain. Preserve these private ownership roots until Docker is restored and
 ownership-validated cleanup reports success; do not delete the roots first:
 
 ```sh
-runner=target/debug/switchboard-e2e-fuzz
+runner=target/debug/switchshell-e2e-fuzz
 $runner cleanup --ownership /tmp/sbe-150718e954db8f526df3
 $runner cleanup --ownership /tmp/sbe-3c5f18e9550da2393a6e
 $runner cleanup --ownership /tmp/sbe-47dc18e95533b85f1529
@@ -359,7 +359,7 @@ not establish Docker cleanup; the ownership roots remain intentionally retained.
 
 ### Retained stress disposition
 
-The sanitized corpus under `tools/switchboard-e2e-fuzz/corpus` retains both
+The sanitized corpus under `tools/e2e-fuzz/corpus` retains both
 independent failing cases, original executable identities/outcomes, the
 pre-transport-fix candidate outcomes and current verified outcomes. No operation,
 payload, oracle or resource budget changed between preserved input and replay.
@@ -400,7 +400,7 @@ Their replay notes explicitly mark candidate verification as cross-build.
 | dashboard projection | normal small stream/channel sets plus explicit 500-frame, 256 KiB, 8 s and 50-stale boundary seeds |
 | dashboard HTTP/SSE | bounded actions/frames, real listener/SSE native fuse, explicit lag count |
 | driver native | 2-3 principals/endpoints, bounded connections/collectors, real liveness/retry durations |
-| switchboard local | small frame/name/session sets, two sessions for isolation, bounded terminal events and engine timers |
+| switchshell local | small frame/name/session sets, two sessions for isolation, bounded terminal events and engine timers |
 
 ## Platform status
 
@@ -422,5 +422,5 @@ Their replay notes explicitly mark candidate verification as cross-build.
 | Driver | stale carrier evicts replacement; wrong carrier identity; malformed post-cancel/telemetry history | `driver.generation` / `driver.carrier-binding` / `driver.telemetry-frame` | replacement connection, carrier facts, frame producer |
 | Process | duplicate terminal event or changed completed byte | `Lifecycle` / `OutputBytes` | native spawn, admitted bytes, completion barrier |
 | Dashboard | late old lifetime appears current; false decoded actor; lagged SSE treated as delivery | `dashboard.lifetime` / `dashboard.projection` / `dashboard.sse-loss` | new-life ingestion, snapshot/detail boundary, subscriber |
-| Switchboard | duplicated partial frame; substituted pinned destination | `switchboard.partial-read` / `switchboard.name-pin` | fragmented read, pin identity and durable state |
+| Switchshell | duplicated partial frame; substituted pinned destination | `switchboard.partial-read` / `switchboard.name-pin` | fragmented read, pin identity and durable state |
 | Telemetry | rejected submit gains position; duplicate overwrites original; corrupted envelope | `telemetry.position` / `telemetry.first-insert` / `telemetry.wire` | full queue/rejection or original ingest |

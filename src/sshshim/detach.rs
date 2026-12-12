@@ -41,8 +41,8 @@ use super::{Plan, PlanError, Role, TtyMode};
 #[cfg(not(test))]
 pub const SETUP_FAILURE_EXIT: i32 = HARD_FAILURE_EXIT;
 
-const CHILD_ENV: &str = "SWITCHBOARD_DETACH_CHILD";
-const STATUS_ENV: &str = "SWITCHBOARD_DETACH_STATUS_FD";
+const CHILD_ENV: &str = "SWITCHSHELL_DETACH_CHILD";
+const STATUS_ENV: &str = "SWITCHSHELL_DETACH_STATUS_FD";
 #[cfg(all(unix, not(test)))]
 const SETUP_OK: u8 = 1;
 

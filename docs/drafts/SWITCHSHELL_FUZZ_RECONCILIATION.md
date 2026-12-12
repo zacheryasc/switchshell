@@ -1,6 +1,6 @@
-# Switchboard fuzzing reconciliation
+# Switchshell fuzzing reconciliation
 
-Status: reconciliation completed with explicitly accepted platform and cleanup gaps, 2026-11-18; not a release approval. Native Windows and final Docker/Wine E2E qualification remain incomplete. The original review below is historical. Commands, executable identities, outcomes and retained cleanup ownership are recorded in the [evidence ledger](../specs/drafts/SWITCHBOARD_COMPONENT_FUZZ_LEDGER.md#reconciliation-evidence-2026-11-18).
+Status: reconciliation completed with explicitly accepted platform and cleanup gaps, 2026-11-18; not a release approval. Native Windows and final Docker/Wine E2E qualification remain incomplete. The original review below is historical. Commands, executable identities, outcomes and retained cleanup ownership are recorded in the [evidence ledger](../specs/drafts/SWITCHSHELL_COMPONENT_FUZZ_LEDGER.md#reconciliation-evidence-2026-11-18).
 
 ## Implementation disposition
 
@@ -42,11 +42,11 @@ Make the new fuzzers' replay, reduction, coverage and platform claims trustworth
 
 Use the existing authorities:
 
-- [Component specification](../specs/drafts/SWITCHBOARD_COMPONENT_FUZZ_SPEC.md).
-- [Component evidence ledger](../specs/drafts/SWITCHBOARD_COMPONENT_FUZZ_LEDGER.md).
-- [E2E plan](../specs/drafts/SWITCHBOARD_E2E_FUZZ_PLAN.md).
-- [Product behavior contract](../../apps/switchboard/SWITCHBOARD_SPEC.md).
-- [Dashboard restrictions](../../crates/dashboard/AGENTS.md): telemetry consumer, never a controller of observed programs.
+- [Component specification](../specs/drafts/SWITCHSHELL_COMPONENT_FUZZ_SPEC.md).
+- [Component evidence ledger](../specs/drafts/SWITCHSHELL_COMPONENT_FUZZ_LEDGER.md).
+- [E2E plan](../specs/drafts/SWITCHSHELL_E2E_FUZZ_PLAN.md).
+- [Product behavior contract](../../docs/SWITCHSHELL_SPEC.md).
+- [Dashboard restrictions](../../deps/swactor/crates/dashboard/AGENTS.md): telemetry consumer, never a controller of observed programs.
 
 Re-read the relevant symbols before changing them; line anchors describe this review snapshot. Preserve other worktree changes. Fix causal defects, not diagnostic wording. Do not make a test green by suppressing errors, dropping a failing workload or treating unsupported execution as success. Keep product fixes independently attributable to their reproducers.
 
@@ -60,9 +60,9 @@ The preceding review inspected saved logs, actual artifact outcomes and selected
 |---|---|---|
 | `/tmp/{swactor,engine,transport}-corpus.log` | Passing campaigns: 30, 13 and 27 programs respectively | Bounded configurations; not workspace-wide qualification |
 | `/tmp/{dist,tel,dash}-run.log` | Passing campaigns: 40, 24 and 12 programs respectively | Later source changes require their own evidence; these are historical logs |
-| `/tmp/sb-accept3.log` and subsequent recorded test output | Switchboard: 7 tests / 53 programs passed | Includes a redundant composition smoke noted below |
+| `/tmp/sb-accept3.log` and subsequent recorded test output | Switchshell: 7 tests / 53 programs passed | Includes a redundant composition smoke noted below |
 | Recorded driver output and `/tmp/iroh-corpus/iroh-driver-32384-1795051408648575165` | 6 tests / 34 programs passed | No-default-feature lane; no native Windows claim |
-| `/tmp/switchboard-e2e-6651-1795051712746153033/{summary,outcome,builds}.json` | Linux regression: 13 cases, all 13 coverage labels, no reported cleanup errors | Does not exercise the excluded stress workloads or native Windows |
+| `/tmp/switchshell-e2e-6651-1795051712746153033/{summary,outcome,builds}.json` | Linux regression: 13 cases, all 13 coverage labels, no reported cleanup errors | Does not exercise the excluded stress workloads or native Windows |
 
 The production binary SHA-256 matched that final E2E artifact when reviewed: `4154ca19ce52e2866d3e05ed59e16d175b81a23c7012a05ea0e1deb3f4f7dfb7`. Recompute after rebuilding; do not reuse that identity as evidence for new code. Temporary artifacts may disappear; preserve small sanitized reproducers before relying on them for handoff.
 
@@ -72,7 +72,7 @@ The old process artifact `/tmp/swactor-process-fuzz-artifacts/case-1885959047-19
 
 ### F01 — P1: native Windows invokes a nonexistent subcommand
 
-**Evidence:** [Windows action interpreter](../../tools/switchboard-e2e-fuzz/src/windows.rs#L837) invokes `switchboard forget NAME`; [production dispatch](../../apps/switchboard/src/main.rs#L313) accepts `forget-name`. Generated cases include `Action::Forget`, so this breaks the native Windows campaign even if earlier actions succeed.
+**Evidence:** [Windows action interpreter](../../tools/e2e-fuzz/src/windows.rs#L837) invokes `switchshell forget NAME`; [production dispatch](../../src/main.rs#L313) accepts `forget-name`. Generated cases include `Action::Forget`, so this breaks the native Windows campaign even if earlier actions succeed.
 
 **Reconcile:** use the production command spelling. Keep execution through the actual CLI, not a direct edit of the pins file.
 
@@ -80,7 +80,7 @@ The old process artifact `/tmp/swactor-process-fuzz-artifacts/case-1885959047-19
 
 ### F02 — P2: Wine/Windows replay destroys retained soak fixtures
 
-**Evidence:** [replay](../../tools/switchboard-e2e-fuzz/src/main.rs#L193) changes the profile to `Replay`. [Wine grouping](../../tools/switchboard-e2e-fuzz/src/wine.rs#L296) and [Windows cleanup](../../tools/switchboard-e2e-fuzz/src/windows.rs#L1256) retain fixtures only for `Soak`. A saved history whose next case uses a preceding retained session is therefore reset during replay. The validator already recognizes retained replay from case dependencies/retained sessions in [generate.rs](../../tools/switchboard-e2e-fuzz/src/generate.rs#L565).
+**Evidence:** [replay](../../tools/e2e-fuzz/src/main.rs#L193) changes the profile to `Replay`. [Wine grouping](../../tools/e2e-fuzz/src/wine.rs#L296) and [Windows cleanup](../../tools/e2e-fuzz/src/windows.rs#L1256) retain fixtures only for `Soak`. A saved history whose next case uses a preceding retained session is therefore reset during replay. The validator already recognizes retained replay from case dependencies/retained sessions in [generate.rs](../../tools/e2e-fuzz/src/generate.rs#L565).
 
 **Reconcile:** derive fixture lifetime from saved history semantics, consistently across adapters, rather than from the UI operation's profile label. Preserve the prerequisite prefix when selecting a dependent case. A small shared decision helper is reasonable; a second replay executor is not.
 
@@ -88,7 +88,7 @@ The old process artifact `/tmp/swactor-process-fuzz-artifacts/case-1885959047-19
 
 ### F03 — P2: process minimization can delete the cause of termination
 
-**Evidence:** [reducer](../../crates/process/src/fuzz_ir/corpus.rs#L299) accepts the same broad invariant after deletion; [validator](../../crates/process/src/fuzz_ir/schema.rs#L329) imposes no prerequisites on `Finished`. The retained artifact above reduces `Spawn(GatedInput), Cancel, Observe(Finished)` to `Spawn(GatedInput), Observe(Finished)`. Waiting for a deliberately gated live child to finish is a different timeout, not a reproduction of failed cancellation.
+**Evidence:** [reducer](../../deps/swactor/crates/process/src/fuzz_ir/corpus.rs#L299) accepts the same broad invariant after deletion; [validator](../../deps/swactor/crates/process/src/fuzz_ir/schema.rs#L329) imposes no prerequisites on `Finished`. The retained artifact above reduces `Spawn(GatedInput), Cancel, Observe(Finished)` to `Spawn(GatedInput), Observe(Finished)`. Waiting for a deliberately gated live child to finish is a different timeout, not a reproduction of failed cancellation.
 
 **Reconcile:** model the termination preconditions and preserve the causal operation/obligation when reducing. Extend signature precision only where needed; do not compare unstable error text or pin arbitrary step indexes. Keep existing readiness/backpressure protection.
 
@@ -96,7 +96,7 @@ The old process artifact `/tmp/swactor-process-fuzz-artifacts/case-1885959047-19
 
 ### F04 — P2: malformed multi-frame oracle ignores the decoded prefix
 
-**Evidence:** [frame oracle](../../apps/switchboard/src/fuzz_ir/frames.rs#L509) accumulates the expected successful prefix, but its error branch checks only `error`/`eof`. Missing, duplicated or invented frames before malformed/truncated input can pass that branch.
+**Evidence:** [frame oracle](../../src/fuzz_ir/frames.rs#L509) accumulates the expected successful prefix, but its error branch checks only `error`/`eof`. Missing, duplicated or invented frames before malformed/truncated input can pass that branch.
 
 **Reconcile:** compare the successfully decoded prefix on failure as well as success. Keep the terminal error/EOF checks; do not require a damaged frame itself to be returned.
 
@@ -104,7 +104,7 @@ The old process artifact `/tmp/swactor-process-fuzz-artifacts/case-1885959047-19
 
 ### F05 — P2: unsupported explicit replay can report success
 
-**Evidence:** [Switchboard campaign loop](../../apps/switchboard/src/fuzz_ir.rs#L274) catches `unsupported_capability`, increments a count and returns a passing test; its banner uses all `cases.len()` as the number passed. A saved [Unix directory-mode case](../../apps/switchboard/src/fuzz_ir/names.rs#L191) replayed on Windows is a concrete unsupported path.
+**Evidence:** [Switchshell campaign loop](../../src/fuzz_ir.rs#L274) catches `unsupported_capability`, increments a count and returns a passing test; its banner uses all `cases.len()` as the number passed. A saved [Unix directory-mode case](../../src/fuzz_ir/names.rs#L191) replayed on Windows is a concrete unsupported path.
 
 **Reconcile:** distinguish attempted, completed and unsupported programs. Explicit replay must report that it did not execute successfully, rather than return a green qualification. Routine optional lanes may remain explicitly unsupported, but must not satisfy required coverage or inflate passed counts. Do not turn a platform gap into a product failure.
 
@@ -112,7 +112,7 @@ The old process artifact `/tmp/swactor-process-fuzz-artifacts/case-1885959047-19
 
 ### F06 — P2: a Linux-only local-session body is not fully compile-gated
 
-**Evidence:** [module registration](../../apps/switchboard/src/fuzz_ir.rs#L30) enables `session` for all Unix targets. In [observe_terminal_eof](../../apps/switchboard/src/fuzz_ir/session.rs#L658), the early non-Linux return does not remove the remainder from Rust type checking: `session` is declared only under `cfg(target_os = "linux")`, then used unconditionally. This is a source-level non-Linux Unix compilation defect, not a runtime test result from a macOS/BSD host.
+**Evidence:** [module registration](../../src/fuzz_ir.rs#L30) enables `session` for all Unix targets. In [observe_terminal_eof](../../src/fuzz_ir/session.rs#L658), the early non-Linux return does not remove the remainder from Rust type checking: `session` is declared only under `cfg(target_os = "linux")`, then used unconditionally. This is a source-level non-Linux Unix compilation defect, not a runtime test result from a macOS/BSD host.
 
 **Reconcile:** put the whole Linux-dependent implementation behind the proper compile-time boundary and retain an explicit unsupported result for other targets, or narrowly gate the affected operation. Do not silently advertise Linux pidfd semantics as portable Unix behavior or unnecessarily remove portable frame/name coverage.
 
@@ -120,7 +120,7 @@ The old process artifact `/tmp/swactor-process-fuzz-artifacts/case-1885959047-19
 
 ### F07 — P2: component manifests can misidentify the tested build
 
-**Evidence:** [core manifest](../../tests/fuzz_ir.rs#L183) lists only `std`, `serde` and `transport`, omitting enabled features such as default `getrandom` and selectable `no_random`, `tracing` and `wasm` from [Cargo.toml](../../Cargo.toml#L106). Core, [engine](../../crates/engine/tests/fuzz_ir.rs#L145) and [transport](../../crates/transport/tests/fuzz_ir.rs#L144) report the launch-time `RUSTUP_TOOLCHAIN` environment value, not necessarily the compiler that built a directly launched test binary. A toolchain name is also weaker than an exact compiler identity.
+**Evidence:** [core manifest](../../deps/swactor/tests/fuzz_ir.rs#L183) lists only `std`, `serde` and `transport`, omitting enabled features such as default `getrandom` and selectable `no_random`, `tracing` and `wasm` from [Cargo.toml](../../deps/swactor/Cargo.toml#L106). Core, [engine](../../deps/swactor/crates/engine/tests/fuzz_ir.rs#L145) and [transport](../../deps/swactor/crates/transport/tests/fuzz_ir.rs#L144) report the launch-time `RUSTUP_TOOLCHAIN` environment value, not necessarily the compiler that built a directly launched test binary. A toolchain name is also weaker than an exact compiler identity.
 
 **Reconcile:** make the claimed fields accurate: all effective features of the owning package, the actual build/target/compiler identity where available, and a clearly separate optional launch environment. Do not label an environment guess as a compiled fact. Keep the small local schema; do not make a repository-wide manifest framework a prerequisite.
 
@@ -128,7 +128,7 @@ The old process artifact `/tmp/swactor-process-fuzz-artifacts/case-1885959047-19
 
 ### F08 — P2: the pipe fixture deadlocks on admitted input sizes
 
-**Evidence:** [pipe_echo_script](../../apps/switchboard/src/fuzz_ir/session.rs#L455) awaits writing the entire encoded stdin plus close frame into a 256-byte duplex before starting its reader. The two frame headers add ten bytes: 247-byte input already exceeds the buffer. [Admission](../../apps/switchboard/src/fuzz_ir/session.rs#L149) allows up to 4096 bytes for both `PipeEcho` and `Concurrent`. This is a deterministic fixture scheduling deadlock, not evidence that the production child mishandles backpressure.
+**Evidence:** [pipe_echo_script](../../src/fuzz_ir/session.rs#L455) awaits writing the entire encoded stdin plus close frame into a 256-byte duplex before starting its reader. The two frame headers add ten bytes: 247-byte input already exceeds the buffer. [Admission](../../src/fuzz_ir/session.rs#L149) allows up to 4096 bytes for both `PipeEcho` and `Concurrent`. This is a deterministic fixture scheduling deadlock, not evidence that the production child mishandles backpressure.
 
 **Reconcile:** poll the bounded feeder concurrently with the real input/output pumps, with correct EOF/ownership teardown. Do not shrink the accepted input range or enlarge the buffer merely to hide the scheduling defect.
 
@@ -136,7 +136,7 @@ The old process artifact `/tmp/swactor-process-fuzz-artifacts/case-1885959047-19
 
 ### F09 — P2: EOF before Ready is modeled as a spurious product failure
 
-**Evidence:** [ClientOutput oracle](../../apps/switchboard/src/fuzz_ir/session.rs#L816) sets the final EOF error only if `expected_ready` is true. Admitted `[Ping]` or `[Ping, Ping]` streams therefore expect no error. The actual [await_ready](../../apps/switchboard/src/shell_cli.rs#L77) correctly rejects EOF before Ready. This produces a false `switchboard.status` finding and can contaminate same-invariant reduction.
+**Evidence:** [ClientOutput oracle](../../src/fuzz_ir/session.rs#L816) sets the final EOF error only if `expected_ready` is true. Admitted `[Ping]` or `[Ping, Ping]` streams therefore expect no error. The actual [await_ready](../../src/shell_cli.rs#L77) correctly rejects EOF before Ready. This produces a false `switchboard.status` finding and can contaminate same-invariant reduction.
 
 **Reconcile:** model both incomplete startup and incomplete post-Ready output as errors. Preserve the distinction between a real remote exit status and protocol/connection failure; do not change production behavior to agree with the oracle.
 
@@ -144,7 +144,7 @@ The old process artifact `/tmp/swactor-process-fuzz-artifacts/case-1885959047-19
 
 ### F10 — P2: driver coverage requirements are labels, not enforced obligations
 
-**Evidence:** [SavedCase validation/execution](../../crates/iroh-driver/src/fuzz_ir.rs#L226) checks required-coverage string lengths but never reconciles those requirements with executed checks. [Carrier admission](../../crates/iroh-driver/src/fuzz_ir/carrier.rs#L72) permits empty steps; [execution](../../crates/iroh-driver/src/fuzz_ir/carrier.rs#L197) then creates no world and the oracle accepts empty observations. A valid-principal carrier case can thus declare `driver.carrier-binding` and pass without exercising it. Reductions copy the unchanged declarations.
+**Evidence:** [SavedCase validation/execution](../../deps/swactor/crates/iroh-driver/src/fuzz_ir.rs#L226) checks required-coverage string lengths but never reconciles those requirements with executed checks. [Carrier admission](../../deps/swactor/crates/iroh-driver/src/fuzz_ir/carrier.rs#L72) permits empty steps; [execution](../../deps/swactor/crates/iroh-driver/src/fuzz_ir/carrier.rs#L197) then creates no world and the oracle accepts empty observations. A valid-principal carrier case can thus declare `driver.carrier-binding` and pass without exercising it. Reductions copy the unchanged declarations.
 
 **Reconcile:** distinguish requested, actually reached and completed obligations using observed actions/checks. Reject impossible requirements before execution where that can be established, and fail unmet required obligations afterward. Do not substitute a nonempty-step check alone for coverage verification: nonempty but irrelevant programs must not receive credit either.
 
@@ -152,7 +152,7 @@ The old process artifact `/tmp/swactor-process-fuzz-artifacts/case-1885959047-19
 
 ### F11 — P2: driver final replay labels a different failure as reproduced
 
-**Evidence:** [failed_case](../../crates/iroh-driver/src/fuzz_ir.rs#L414) correctly separates a matching failure from the fallback branch, but the fallback writes `reproduced: other.is_err()`. A different invariant/class/causal role, including a fixture setup failure, is therefore recorded as successful reproduction.
+**Evidence:** [failed_case](../../deps/swactor/crates/iroh-driver/src/fuzz_ir.rs#L414) correctly separates a matching failure from the fallback branch, but the fallback writes `reproduced: other.is_err()`. A different invariant/class/causal role, including a fixture setup failure, is therefore recorded as successful reproduction.
 
 **Reconcile:** derive reproduction solely from the original semantic signature; preserve a different failure as an alternate observed outcome. Keep final replay separate from the predicate that selected the candidate.
 
@@ -160,7 +160,7 @@ The old process artifact `/tmp/swactor-process-fuzz-artifacts/case-1885959047-19
 
 ### F12 — P2: admitted plans can exceed the first journal record's cap
 
-**Evidence:** [plan admission](../../tools/switchboard-e2e-fuzz/src/generate.rs#L534) accounts for total evidence bytes, but [Evidence::new](../../tools/switchboard-e2e-fuzz/src/evidence.rs#L115) writes the whole plan as one record, subject to a separate [1 MiB record cap](../../tools/switchboard-e2e-fuzz/src/evidence.rs#L147). A bounded 300,001-byte binary workload with its byte-exact oracle can exceed that serialized record size while satisfying overall payload/stream/evidence/file limits. It is accepted, then fails before doing work.
+**Evidence:** [plan admission](../../tools/e2e-fuzz/src/generate.rs#L534) accounts for total evidence bytes, but [Evidence::new](../../tools/e2e-fuzz/src/evidence.rs#L115) writes the whole plan as one record, subject to a separate [1 MiB record cap](../../tools/e2e-fuzz/src/evidence.rs#L147). A bounded 300,001-byte binary workload with its byte-exact oracle can exceed that serialized record size while satisfying overall payload/stream/evidence/file limits. It is accepted, then fails before doing work.
 
 **Reconcile:** align admission with the durable representation. Prefer referencing/hash-binding the already saved immutable plan, or another bounded representation that preserves required large-stream cases, over duplicating a huge plan inside one record. At minimum, reject impossible record sizes before allocating a supervisor/fixture. Do not silently discard oracle bytes or remove required queue-crossing coverage.
 
@@ -168,7 +168,7 @@ The old process artifact `/tmp/swactor-process-fuzz-artifacts/case-1885959047-19
 
 ### F13 — P2: successful membership does not complete Startup on Wine/Windows
 
-**Evidence:** [admission](../../tools/switchboard-e2e-fuzz/src/generate.rs#L810) allows Startup coverage from `Membership`. [Wine completion](../../tools/switchboard-e2e-fuzz/src/wine.rs#L527) updates recovery bookkeeping only, and the [Windows interpreter](../../tools/switchboard-e2e-fuzz/src/windows.rs#L713) only runs the barrier. Neither credits Startup. A saved start-operator/start-member/membership case with those nodes as its retained baseline can complete every operation and still fail coverage.
+**Evidence:** [admission](../../tools/e2e-fuzz/src/generate.rs#L810) allows Startup coverage from `Membership`. [Wine completion](../../tools/e2e-fuzz/src/wine.rs#L527) updates recovery bookkeeping only, and the [Windows interpreter](../../tools/e2e-fuzz/src/windows.rs#L713) only runs the barrier. Neither credits Startup. A saved start-operator/start-member/membership case with those nodes as its retained baseline can complete every operation and still fail coverage.
 
 **Reconcile:** make admitted obligations and observed completion consistent across lanes. Credit successful membership evidence, not merely the presence of an action; retain the separate recovery/freshness requirements where applicable.
 
@@ -176,7 +176,7 @@ The old process artifact `/tmp/swactor-process-fuzz-artifacts/case-1885959047-19
 
 ### F14 — P2: Wine can delete the bytes that explain a failure
 
-**Evidence:** [Wine's exact-stream oracle](../../tools/switchboard-e2e-fuzz/src/wine.rs#L464) reads the current private output file. An error in event handling bypasses the [final capture](../../tools/switchboard-e2e-fuzz/src/wine.rs#L568); the driver is dropped and the loop exits. Bytes written after the preceding periodic capture may be used to fail the oracle but never reach public evidence. Successful [supervisor cleanup](../../tools/switchboard-e2e-fuzz/src/supervisor_linux.rs#L290) then deletes the private root.
+**Evidence:** [Wine's exact-stream oracle](../../tools/e2e-fuzz/src/wine.rs#L464) reads the current private output file. An error in event handling bypasses the [final capture](../../tools/e2e-fuzz/src/wine.rs#L568); the driver is dropped and the loop exits. Bytes written after the preceding periodic capture may be used to fail the oracle but never reach public evidence. Successful [supervisor cleanup](../../tools/e2e-fuzz/src/supervisor_linux.rs#L290) then deletes the private root.
 
 **Reconcile:** retain the exact bytes used by the failed assertion and perform bounded final capture on early exits before private cleanup. Preserve the original workload failure separately from evidence/cleanup problems. Do not keep whole private trees or secrets as a substitute for deliberate public evidence.
 
@@ -184,7 +184,7 @@ The old process artifact `/tmp/swactor-process-fuzz-artifacts/case-1885959047-19
 
 ### F15 — P2: replay checks identity before, not after, freezing the executable
 
-**Evidence:** [replay precheck](../../tools/switchboard-e2e-fuzz/src/main.rs#L222) hashes the caller's mutable build path. [Supervisor freezing](../../tools/switchboard-e2e-fuzz/src/supervisor.rs#L145) happens later. If an atomic build replacement occurs between those points, freezing consistently copies/hashes the new executable and replay can run it without `--allow-cross-build`, recording `cross_build=false`. The source-before/copy/source-after checks correctly catch mutation during freezing, but not this earlier comparison gap.
+**Evidence:** [replay precheck](../../tools/e2e-fuzz/src/main.rs#L222) hashes the caller's mutable build path. [Supervisor freezing](../../tools/e2e-fuzz/src/supervisor.rs#L145) happens later. If an atomic build replacement occurs between those points, freezing consistently copies/hashes the new executable and replay can run it without `--allow-cross-build`, recording `cross_build=false`. The source-before/copy/source-after checks correctly catch mutation during freezing, but not this earlier comparison gap.
 
 **Reconcile:** carry the expected saved identities into the freeze/admission boundary and compare them with the actual frozen inputs before starting workload execution. Compute cross-build provenance from those same selected inputs; avoid a second independent precheck.
 
@@ -194,9 +194,9 @@ The old process artifact `/tmp/swactor-process-fuzz-artifacts/case-1885959047-19
 
 ### Q01 — qualification risk: retain and disposition the excluded stress failures
 
-**Evidence:** [large simultaneous stream exclusion](../../tools/switchboard-e2e-fuzz/src/generate.rs#L9) records an aborted-stream product finding. [Chunk generation](../../tools/switchboard-e2e-fuzz/src/generate.rs#L277) avoids one-byte fragmentation of large expanded shell commands. Previous saved outcomes include:
+**Evidence:** [large simultaneous stream exclusion](../../tools/e2e-fuzz/src/generate.rs#L9) records an aborted-stream product finding. [Chunk generation](../../tools/e2e-fuzz/src/generate.rs#L277) avoids one-byte fragmentation of large expanded shell commands. Previous saved outcomes include:
 
-- `/tmp/switchboard-e2e-31028-1795046789300808001`: product `exit-status` failure, case 13 / step 384.
+- `/tmp/switchshell-e2e-31028-1795046789300808001`: product `exit-status` failure, case 13 / step 384.
 - `/tmp/sbe-stress-3`: product `stdin-delivery` failure, case 2 / step 30; the recorded investigation also found `too many gaps in stream buffer`.
 
 These failures were observed on earlier binaries. This review does **not** establish that either still reproduces after the later shell-client BrokenPipe fix. Conversely, the passing default plan excludes these workloads and does not establish that they were fixed.
@@ -207,7 +207,7 @@ These failures were observed on earlier binaries. This review does **not** estab
 
 ### Q02 — P2 platform prerequisite: native Windows build instructions need a viable route
 
-**Historical evidence:** the README at review time instructed native Windows `cargo build`. The repository [.cargo/config.toml](../../.cargo/config.toml#L4) installs a Python rustc wrapper that [unconditionally imports Unix-only `fcntl`](../../tools/actor-control-flow-lint/workspace-rustc.py#L6). This build infrastructure conflicted with that route; it was not proof of a Windows runtime defect. The [current Windows qualification guide](../../apps/switchboard/TESTING.md#native-windows) documents the cross-build route.
+**Historical evidence:** the README at review time instructed native Windows `cargo build`. The repository [.cargo/config.toml](../../deps/swactor/.cargo/config.toml#L4) installs a Python rustc wrapper that [unconditionally imports Unix-only `fcntl`](../../deps/swactor/tools/actor-control-flow-lint/workspace-rustc.py#L6). This build infrastructure conflicted with that route; it was not proof of a Windows runtime defect. The [current Windows qualification guide](../../docs/TESTING.md#native-windows) documents the cross-build route.
 
 **Reconcile:** either provide a genuinely supported native build with equivalent architecture-policy enforcement, or document the tested Linux cross-build/copy/native-execution workflow for both executables. Prefer an honest tested delivery route over expanding platform scope just to repair a command example. Do not recommend silently disabling the policy wrapper.
 
@@ -215,7 +215,7 @@ These failures were observed on earlier binaries. This review does **not** estab
 
 ### Q03 — P3 policy decision: make the fixture exemption's boundary explicit
 
-**Evidence:** [FIXTURE_OWNERS](../../tools/actor-control-flow-lint/driver.rs#L37) and the [early capability return](../../tools/actor-control-flow-lint/driver.rs#L444) exempt the entire E2E package from all matching capabilities, not just the particular process/thread/relay seams described in the comment. Timing checks still run first; do not claim they were disabled. The component [specification](../specs/drafts/SWITCHBOARD_COMPONENT_FUZZ_SPEC.md) §16.3 says not to introduce a broad package exemption.
+**Evidence:** [FIXTURE_OWNERS](../../deps/swactor/tools/actor-control-flow-lint/driver.rs#L37) and the [early capability return](../../deps/swactor/tools/actor-control-flow-lint/driver.rs#L444) exempt the entire E2E package from all matching capabilities, not just the particular process/thread/relay seams described in the comment. Timing checks still run first; do not claim they were disabled. The component [specification](../specs/drafts/SWITCHSHELL_COMPONENT_FUZZ_SPEC.md) §16.3 says not to introduce a broad package exemption.
 
 **Reconcile:** explicitly decide whether the offline E2E fixture is outside that component rule. Prefer audited capability categories or exact fixture boundaries over an exemption that silently includes future capabilities. If the package-level boundary is intentional, document its rationale and add compile-policy contracts proving it cannot authorize product actors or unrelated crates. Do not broaden product permissions to accommodate test helpers.
 
@@ -223,16 +223,16 @@ These failures were observed on earlier binaries. This review does **not** estab
 
 ## Smaller maintenance nits
 
-- **N01 — redundant test:** [fuzz_ir_composition_roots](../../apps/switchboard/src/fuzz_ir.rs#L257) only constructs/drops an engine; `programs` already installs the same mint capability and exercises engines. Remove the extra bare-success test unless it is given a distinct consumer-visible lifecycle invariant. Compiler-policy acceptance belongs in the existing policy contract suite, not an inflated behavioral test count.
-- **N02 — browser fixture shutdown documentation:** the [example header](../../crates/dashboard/examples/fuzz_browser_smoke.rs#L3) says it stays alive until stdin closes, but [the implementation](../../crates/dashboard/examples/fuzz_browser_smoke.rs#L50) waits for Ctrl-C. Document the actual ownership boundary; do not add a second shutdown mechanism solely to match stale prose. Keep browser proof tied to the displayed page.
-- **N03 — historical versus current docs:** the component spec still calls most IRs proposed; the implemented E2E plan's §2 describes pre-migration fleet/script behavior as present tense. Label those sections as historical starting state and point current status at the ledger. The README at review time called seeded generation “Replay”; [current instructions](../../apps/switchboard/TESTING.md#reliability-and-isolated-fleet-tests) distinguish regeneration from materialized-case replay. Preserve normative requirements rather than rewriting them down to current coverage.
+- **N01 — redundant test:** [fuzz_ir_composition_roots](../../src/fuzz_ir.rs#L257) only constructs/drops an engine; `programs` already installs the same mint capability and exercises engines. Remove the extra bare-success test unless it is given a distinct consumer-visible lifecycle invariant. Compiler-policy acceptance belongs in the existing policy contract suite, not an inflated behavioral test count.
+- **N02 — browser fixture shutdown documentation:** the [example header](../../deps/swactor/crates/dashboard/examples/fuzz_browser_smoke.rs#L3) says it stays alive until stdin closes, but [the implementation](../../deps/swactor/crates/dashboard/examples/fuzz_browser_smoke.rs#L50) waits for Ctrl-C. Document the actual ownership boundary; do not add a second shutdown mechanism solely to match stale prose. Keep browser proof tied to the displayed page.
+- **N03 — historical versus current docs:** the component spec still calls most IRs proposed; the implemented E2E plan's §2 describes pre-migration fleet/script behavior as present tense. Label those sections as historical starting state and point current status at the ledger. The README at review time called seeded generation “Replay”; [current instructions](../../docs/TESTING.md#reliability-and-isolated-fleet-tests) distinguish regeneration from materialized-case replay. Preserve normative requirements rather than rewriting them down to current coverage.
 
 ## Suggested ownership and execution order
 
 1. **Evidence preservation/integration owner:** preserve the Q01 inputs and baseline identities before changing generators; own shared README/spec/ledger/policy edits. Keep existing user changes intact.
 2. **E2E/platform and evidence slice:** F01/F02/F12/F13/F14/F15 and Q02. Own the platform adapters, plan admission, supervisor identity boundary and evidence handling. Keep these shared files under one integration owner; do not duplicate lifecycle logic.
-3. **Process slice:** F03. Own `crates/process/src/fuzz_ir/{schema,corpus}.rs` and narrowly necessary regressions.
-4. **Switchboard-local slice:** F04/F05/F06/F08/F09/N01. Own the local oracles, fixture pumps, runner reporting and compile gates; keep production protocol semantics unchanged.
+3. **Process slice:** F03. Own `deps/swactor/crates/process/src/fuzz_ir/{schema,corpus}.rs` and narrowly necessary regressions.
+4. **Switchshell-local slice:** F04/F05/F06/F08/F09/N01. Own the local oracles, fixture pumps, runner reporting and compile gates; keep production protocol semantics unchanged.
 5. **Driver slice:** F10/F11. Own driver required-coverage accounting and final reduction/replay evidence.
 6. **Metadata slice:** F07. Own the three component manifest emitters and schema documentation.
 7. **Integration owner:** reconcile Q03/N02/N03, collect actual outcomes and update one final status ledger. Do not claim another agent's unexecuted acceptance criteria as a pass.
@@ -245,27 +245,27 @@ Run only the commands/scenarios relevant to the files changed, once after that s
 
 ```sh
 # E2E helper logic; does not qualify native platform execution.
-cargo test --locked -p switchboard-e2e-fuzz --lib
+cargo test --locked -p switchshell-e2e-fuzz --lib
 
 # Changed process reducer/admission and managed-session behavior.
-cargo test --locked -p swactor-process --lib output::fuzz_ir -- --nocapture --test-threads=1
+cargo test --locked --manifest-path deps/swactor/Cargo.toml -p swactor-process --lib output::fuzz_ir -- --nocapture --test-threads=1
 
-# Changed Switchboard local oracles/reporting.
-cargo test --locked -p switchboard --bin switchboard fuzz_ir -- --nocapture
+# Changed Switchshell local oracles/reporting.
+cargo test --locked -p switchshell --bin switchshell fuzz_ir -- --nocapture
 
 # Changed driver coverage/reduction evidence.
-cargo test --locked -p iroh-driver --no-default-features --lib fuzz_ir -- --nocapture
+cargo test --locked --manifest-path deps/swactor/Cargo.toml -p iroh-driver --no-default-features --lib fuzz_ir -- --nocapture
 
 # Manifest-owning targets, only when those emitters change.
-cargo test --locked -p swactor --features serde,transport --test fuzz_ir -- --nocapture
-cargo test --locked -p swactor-engine --test fuzz_ir -- --nocapture
-cargo test --locked -p swactor-transport --test fuzz_ir -- --nocapture
+cargo test --locked --manifest-path deps/swactor/Cargo.toml -p swactor --features serde,transport --test fuzz_ir -- --nocapture
+cargo test --locked --manifest-path deps/swactor/Cargo.toml -p swactor-engine --test fuzz_ir -- --nocapture
+cargo test --locked --manifest-path deps/swactor/Cargo.toml -p swactor-transport --test fuzz_ir -- --nocapture
 
 # Policy decisions, only when the compiler policy changes.
-cargo test --locked -p actor-control-flow-lint-tests --test contracts
+cargo test --locked --manifest-path deps/swactor/Cargo.toml -p actor-control-flow-lint-tests --test contracts
 
 # Production Linux acceptance, when runner/product behavior changes.
-cargo test --locked -p switchboard --test fleet production_fleet_and_seeded_chaos -- --nocapture
+cargo test --locked -p switchshell --test fleet production_fleet_and_seeded_chaos -- --nocapture
 ```
 
 Additional required scenarios are not replaced by the commands above: dependent-history replay on Wine/native Windows (F02), actual Windows forget behavior (F01), unsupported replay reporting (F05), non-Linux Unix type checking (F06), changed launch environment versus compiled manifest identity (F07), buffer-boundary feeder progress (F08), incomplete startup (F09), unmet driver obligations and different-signature final replay (F10/F11), large journal envelopes (F12), platform membership coverage (F13), final-chunk evidence retention (F14), frozen-input replay identity (F15), and the preserved stress reproducers (Q01). A missing host is a stated qualification gap, not a green check.

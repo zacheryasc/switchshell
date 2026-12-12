@@ -327,8 +327,8 @@ fn tagged(identity: &Identity, config: &Config) -> bool {
     let Ok(environment) = fs::read(format!("/proc/{}/environ", identity.pid)) else {
         return false;
     };
-    let nonce = format!("SWITCHBOARD_E2E_NONCE={}", config.nonce);
-    let root = format!("SWITCHBOARD_E2E_ROOT={}", config.root.display());
+    let nonce = format!("SWITCHSHELL_E2E_NONCE={}", config.nonce);
+    let root = format!("SWITCHSHELL_E2E_ROOT={}", config.root.display());
     environment
         .split(|byte| *byte == 0)
         .any(|entry| entry == nonce.as_bytes())

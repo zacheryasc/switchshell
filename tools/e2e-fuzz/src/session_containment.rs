@@ -86,10 +86,10 @@ pub fn traced_exec(binary: &str) {
             if code == 0 {
                 let html = fs::read_to_string(&report).map_err(|e| io_fail("trace-report", e))?;
                 check(
-                    html.contains("<title>Switchboard trace report</title>"),
+                    html.contains("<title>Switchshell trace report</title>"),
                     "html-report",
                     "trace-exec",
-                    "expected a Switchboard HTML report",
+                    "expected a Switchshell HTML report",
                 )?;
             } else {
                 check(
@@ -111,7 +111,7 @@ fn with_private_fleet<const N: usize, T>(
     nodes: [(u32, &str); N],
     exercise: impl FnOnce(Fleet<'_>) -> Result<T>,
 ) -> Result<T> {
-    let root = PrivateRoot::new().map_err(|e| io_fail("private Switchboard fixture", e))?;
+    let root = PrivateRoot::new().map_err(|e| io_fail("private Switchshell fixture", e))?;
     let root = &root.0;
     let limits = Limits {
         operation_seconds: 10,
@@ -440,7 +440,7 @@ fn detached_exec(fleet: &mut Fleet<'_>, node: u32, case: &str) -> Result<(u64, R
     command.args([
         "/bin/sh",
         "-c",
-        "SWITCHBOARD_CONTAINMENT_CHILD=\"$1\" /usr/bin/setsid --fork /bin/sleep 60 </dev/null >/dev/null 2>&1 || exit 90; \
+        "SWITCHSHELL_CONTAINMENT_CHILD=\"$1\" /usr/bin/setsid --fork /bin/sleep 60 </dev/null >/dev/null 2>&1 || exit 90; \
          IFS= read -r release || exit 91; \
          printf 'exec\\000stdout\\n'; printf 'exec\\377stderr\\n' >&2; exit 23",
         "containment-exec",
@@ -448,7 +448,7 @@ fn detached_exec(fleet: &mut Fleet<'_>, node: u32, case: &str) -> Result<(u64, R
     command.arg(&tag);
     let client = fleet.spawn(command, "exec")?;
     let tag = [
-        b"SWITCHBOARD_CONTAINMENT_CHILD=".as_slice(),
+        b"SWITCHSHELL_CONTAINMENT_CHILD=".as_slice(),
         tag.as_os_str().as_bytes(),
     ]
     .concat();
@@ -501,7 +501,7 @@ fn exec(fleet: &Fleet<'_>, node: u32) -> Command {
 fn missing_backend(fleet: &mut Fleet<'_>) -> Result<()> {
     // Mask the absolute backend path only in this member's mount namespace.
     // Keep a real shell outside the mask so remote execution could create the
-    // marker if Switchboard incorrectly fell back to an uncontained launch.
+    // marker if Switchshell incorrectly fell back to an uncontained launch.
     let shell = fleet.root.join("fixture-sh");
     fs::copy("/bin/sh", &shell).map_err(|e| io_fail("masked-shell", e))?;
     let mut member = fleet.command_with(3, Command::new("/usr/bin/bwrap"));

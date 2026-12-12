@@ -1,23 +1,23 @@
-# Switchboard component behavioral fuzz IR specification
+# Switchshell component behavioral fuzz IR specification
 
-Status: normative implementation specification. The proposed/starting-state descriptions below record the pre-buildout design, not current implementation status. All baseline crates now have local IR implementations; executed coverage and remaining gaps are tracked in the [evidence ledger](SWITCHBOARD_COMPONENT_FUZZ_LEDGER.md). Normative acceptance criteria are unchanged; existence does not establish complete feature or platform qualification.
+Status: normative implementation specification. The proposed/starting-state descriptions below record the pre-buildout design, not current implementation status. All baseline crates now have local IR implementations; executed coverage and remaining gaps are tracked in the [evidence ledger](SWITCHSHELL_COMPONENT_FUZZ_LEDGER.md). Normative acceptance criteria are unchanged; existence does not establish complete feature or platform qualification.
 
 ## 1. Purpose, authority, and completion boundary
 
-Create small, crate-local, replayable behavioral programs for every first-party crate in Switchboard's baseline runtime dependency closure. Programs must compose operations on reused resources, execute the real component, and compare observations with an independently maintained model.
+Create small, crate-local, replayable behavioral programs for every first-party crate in Switchshell's baseline runtime dependency closure. Programs must compose operations on reused resources, execute the real component, and compare observations with an independently maintained model.
 
 This is a specification for **how to build and qualify the fuzzers**, not a replacement specification for the product. It does not introduce FIFO actor delivery, reliable network delivery, transparent command retries, exactly-once execution, session reattachment, or a new universal fuzz framework.
 
 The product authority is:
 
-- [Switchboard behavior and acceptance contract](../../../apps/switchboard/SWITCHBOARD_SPEC.md).
-- [Engine contract](../../../crates/engine/ENGINE_SPEC.md).
-- [Managed-process contract](../../../crates/process/SWACTOR_MANAGED_PROCESS_SPEC.md).
-- [Iroh driver contract](../../../crates/iroh-driver/IROH_DRIVER_SPEC.md).
-- [Telemetry contract](../../../crates/telemetry/TELEMETRY_SPEC.md).
+- [Switchshell behavior and acceptance contract](../../../docs/SWITCHSHELL_SPEC.md).
+- [Engine contract](../../../deps/swactor/crates/engine/ENGINE_SPEC.md).
+- [Managed-process contract](../../../deps/swactor/crates/process/SWACTOR_MANAGED_PROCESS_SPEC.md).
+- [Iroh driver contract](../../../deps/swactor/crates/iroh-driver/IROH_DRIVER_SPEC.md).
+- [Telemetry contract](../../../deps/swactor/crates/telemetry/TELEMETRY_SPEC.md).
 - Public API documentation and existing behavioral tests where no standalone contract exists.
 
-The companion [Switchboard E2E plan](SWITCHBOARD_E2E_FUZZ_PLAN.md) owns production CLI/IPC/network/shell composition, autonomous recovery, retained-state fleet campaigns, and platform-level integration. This document defines its component foundation and the handoff between the two layers; it does not create a second fleet runner.
+The companion [Switchshell E2E plan](SWITCHSHELL_E2E_FUZZ_PLAN.md) owns production CLI/IPC/network/shell composition, autonomous recovery, retained-state fleet campaigns, and platform-level integration. This document defines its component foundation and the handoff between the two layers; it does not create a second fleet runner.
 
 ### 1.1 Meaning of “per crate”
 
@@ -29,15 +29,15 @@ Completion has three separately reported levels:
 
 1. **Baseline component complete:** every baseline sublanguage below has its required operations, invariants, interactions, artifacts, replay, and reduction proof.
 2. **Platform complete:** every advertised native platform/mode has actual runtime evidence. Linux does not qualify Windows; a Windows build does not qualify ConPTY; Wine does not qualify native Windows console behavior.
-3. **Switchboard composition complete:** the companion E2E runner exercises the production path and satisfies its own acceptance criteria. Passing components alone is not this result.
+3. **Switchshell composition complete:** the companion E2E runner exercises the production path and satisfies its own acceptance criteria. Passing components alone is not this result.
 
-Additional whole-crate surfaces and feature-gated extensions are explicitly identified. They cannot silently disappear from a claim of whole-crate coverage, but they are not prerequisites for the narrower Switchboard baseline unless Switchboard starts using them.
+Additional whole-crate surfaces and feature-gated extensions are explicitly identified. They cannot silently disappear from a claim of whole-crate coverage, but they are not prerequisites for the narrower Switchshell baseline unless Switchshell starts using them.
 
 ### 1.2 Historical repository-inspection limits
 
-At specification authoring time, the dependency scope below was reconstructed from the root and crate manifests and Switchboard's composition root. Cargo metadata/tree could not load the concurrently added `tools/switchboard-e2e-fuzz` manifest because its targets were not yet present. That historical limitation is not the current implementation state; current command/feature evidence belongs in the ledger.
+At specification authoring time, the dependency scope below was reconstructed from the root and crate manifests and Switchshell's composition root. Cargo metadata/tree could not load the concurrently added `tools/e2e-fuzz` manifest because its targets were not yet present. That historical limitation is not the current implementation state; current command/feature evidence belongs in the ledger.
 
-Before implementing a lane, record the resolved features for that lane once the concurrent workspace changes are complete. Do not use `--workspace` as a substitute for a package-scoped feature audit: feature unification can enable optional APIs that Switchboard itself does not request.
+Before implementing a lane, record the resolved features for that lane once the concurrent workspace changes are complete. Do not use `--workspace` as a substitute for a package-scoped feature audit: feature unification can enable optional APIs that Switchshell itself does not request.
 
 No product tests were run to author this specification. Previously reported pilot results are historical evidence, not fresh qualification of the entire current checkout.
 
@@ -45,23 +45,23 @@ No product tests were run to author this specification. Previously reported pilo
 
 ### 2.1 Baseline first-party packages
 
-| Package | Location | Switchboard responsibility | Required IR families | Starting status |
+| Package | Location | Switchshell responsibility | Required IR families | Starting status |
 |---|---|---|---|---|
-| `swactor` | Repository root | Actor lifecycle, routing, inboxes, synchronous worker transitions, standard extensions | Runtime/lifecycle; inbox/admin; multiworker schedules | Existing example/property/Loom tests; new typed replayable IR required |
-| `swactor-engine` | `crates/engine` | Own worker progression, supporting tasks, time, blocking and owned I/O work | Stepped task/time; ownership/completion; native progress | Existing contract tests and stepping backend; new IR required |
-| `swactor-transport` | `crates/transport` | Typed codecs, registration, actor-address routing, transport identity/signatures | Codec/registry; route delivery; cryptographic wrapper inputs | Existing property sequences; add materialized replay and model-aware reduction |
-| `telemetry` | `crates/telemetry` | Catalogs, bounded submission/fanout, retention, stream identities and raw-frame ingest | Endpoint/catalog; retention/subscription; ingest/wire | Existing independent-ledger properties; extend into full typed IR |
-| `distribution` | `crates/distribution` | Transport-observed membership, claims, route readiness, service registry and metadata | Event membership/routing; separate classic SWIM; admission/wire extensions | Event and bounded classic SWIM pilots implemented |
-| `iroh-driver` | `crates/iroh-driver` | Authenticated endpoints, actor transport, connection generations, join/reconnect, telemetry QUIC | Endpoint/peer lifecycle; actor carrier; telemetry wire/collector | Existing real-endpoint/reconnect tests; new IR required |
-| `swactor-process` | `crates/process` | Native child/session ownership, stdin, ordered output, PTY/ConPTY | Managed sessions; platform adapters; selected supporting-operation extensions | Linux managed-session pilot implemented |
-| `dashboard` | `crates/dashboard` | Read-only telemetry projections, fleet/live explorer, HTTP/SSE | View projection; request/query/SSE adapter | Existing focused view tests; new IR required |
-| `switchboard` | `apps/switchboard` | Frame/session protocol, pinned-name persistence, local IPC, CLI terminal, lifecycle composition | Frames/pumps; names/state; local IPC/terminal; node lifecycle | Existing inline/property tests; new local IR required |
+| `swactor` | `deps/swactor` | Actor lifecycle, routing, inboxes, synchronous worker transitions, standard extensions | Runtime/lifecycle; inbox/admin; multiworker schedules | Existing example/property/Loom tests; new typed replayable IR required |
+| `swactor-engine` | `deps/swactor/crates/engine` | Own worker progression, supporting tasks, time, blocking and owned I/O work | Stepped task/time; ownership/completion; native progress | Existing contract tests and stepping backend; new IR required |
+| `swactor-transport` | `deps/swactor/crates/transport` | Typed codecs, registration, actor-address routing, transport identity/signatures | Codec/registry; route delivery; cryptographic wrapper inputs | Existing property sequences; add materialized replay and model-aware reduction |
+| `telemetry` | `deps/swactor/crates/telemetry` | Catalogs, bounded submission/fanout, retention, stream identities and raw-frame ingest | Endpoint/catalog; retention/subscription; ingest/wire | Existing independent-ledger properties; extend into full typed IR |
+| `distribution` | `deps/swactor/crates/distribution` | Transport-observed membership, claims, route readiness, service registry and metadata | Event membership/routing; separate classic SWIM; admission/wire extensions | Event and bounded classic SWIM pilots implemented |
+| `iroh-driver` | `deps/swactor/crates/iroh-driver` | Authenticated endpoints, actor transport, connection generations, join/reconnect, telemetry QUIC | Endpoint/peer lifecycle; actor carrier; telemetry wire/collector | Existing real-endpoint/reconnect tests; new IR required |
+| `swactor-process` | `deps/swactor/crates/process` | Native child/session ownership, stdin, ordered output, PTY/ConPTY | Managed sessions; platform adapters; selected supporting-operation extensions | Linux managed-session pilot implemented |
+| `dashboard` | `deps/swactor/crates/dashboard` | Read-only telemetry projections, fleet/live explorer, HTTP/SSE | View projection; request/query/SSE adapter | Existing focused view tests; new IR required |
+| `switchshell` | `.` | Frame/session protocol, pinned-name persistence, local IPC, CLI terminal, lifecycle composition | Frames/pumps; names/state; local IPC/terminal; node lifecycle | Existing inline/property tests; new local IR required |
 
 The runtime graph is:
 
 ```mermaid
 flowchart TD
-    S[Switchboard] --> D[dashboard]
+    S[Switchshell] --> D[dashboard]
     S --> I[iroh-driver]
     S --> R[distribution]
     S --> P[swactor-process]
@@ -95,19 +95,19 @@ The distribution package additionally uses the engine in tests. That is a harnes
 
 ### 2.2 Features and excluded packages
 
-Switchboard and dashboard both specify `iroh-driver` with `default-features = false`. The driver ordinarily defaults to its `data-plane` feature; that default must not leak into a claim about the isolated Switchboard baseline. Switchboard uses the native Tokio engine and the core's serde/transport surfaces. The process dependency also requests core `no_random`; capture the actual unified feature set rather than inferring behavior from one dependency declaration.
+Switchshell and dashboard both specify `iroh-driver` with `default-features = false`. The driver ordinarily defaults to its `data-plane` feature; that default must not leak into a claim about the isolated Switchshell baseline. Switchshell uses the native Tokio engine and the core's serde/transport surfaces. The process dependency also requests core `no_random`; capture the actual unified feature set rather than inferring behavior from one dependency declaration.
 
 | Package/surface | Baseline decision | Trigger for a separate specification increment |
 |---|---|---|
-| `data-plane` | Excluded: optional driver dependency is disabled by both Switchboard and dashboard | Switchboard enables blob/edge/data-stream APIs or another selected dependency enables the feature |
-| `swactor-process-context` | Excluded: not in baseline closure | Switchboard adopts contextual process/descriptor orchestration |
+| `data-plane` | Excluded: optional driver dependency is disabled by both Switchshell and dashboard | Switchshell enables blob/edge/data-stream APIs or another selected dependency enables the feature |
+| `swactor-process-context` | Excluded: not in baseline closure | Switchshell adopts contextual process/descriptor orchestration |
 | `protocol-telemetry` | Excluded: not pulled in by the baseline; distinct from `telemetry` | A new baseline dependency uses its protocol transition model |
-| `provisioning` | Excluded | Switchboard begins provisioning infrastructure rather than discovering existing nodes |
+| `provisioning` | Excluded | Switchshell begins provisioning infrastructure rather than discovering existing nodes |
 | `myelin-control-contract`, `apps/myelin` | Excluded | Application requirements explicitly adopt those contracts |
-| Python/WASM bindings and WASM crypto | Excluded | A Switchboard execution path is exposed through those bindings |
+| Python/WASM bindings and WASM crypto | Excluded | A Switchshell execution path is exposed through those bindings |
 | Dashboard `demo-control` | Excluded from baseline read-only dashboard proof | The application explicitly enables the optional command bridge |
 | Driver blob/edge/stream modules | Excluded with `data-plane` | Test under an explicit additional feature profile, not as ordinary actor/telemetry transport |
-| `switchboard-e2e-fuzz` | Test/tool layer, not a daemon runtime component | Governed by the existing E2E plan; use its common fleet runner |
+| `switchshell-e2e-fuzz` | Test/tool layer, not a daemon runtime component | Governed by the existing E2E plan; use its common fleet runner |
 | `xtask`, compiler-policy tooling, benchmarks, VastAI tools | Supporting tooling, not runtime subjects here | Only add dedicated fuzz work when separately requested |
 | Tokio, iroh/QUIC, serde, OS kernels and crypto dependencies | Exercise their integration boundaries through real components | Do not claim to fuzz or prove the third-party implementations internally |
 
@@ -366,9 +366,9 @@ This proof never changes production behavior. A fixture intentionally returning 
 
 Current files:
 
-- [Top-level runner](../../../crates/distribution/tests/fuzz_ir.rs).
-- [Event language/model](../../../crates/distribution/tests/fuzz_ir/event.rs), [executor](../../../crates/distribution/tests/fuzz_ir/event_runtime.rs), [generator](../../../crates/distribution/tests/fuzz_ir/event_generate.rs), [negative-oracle tests](../../../crates/distribution/tests/fuzz_ir/event_oracle_tests.rs).
-- [Classic SWIM language/model/executor](../../../crates/distribution/tests/fuzz_ir/swim.rs).
+- [Top-level runner](../../../deps/swactor/crates/distribution/tests/fuzz_ir.rs).
+- [Event language/model](../../../deps/swactor/crates/distribution/tests/fuzz_ir/event.rs), [executor](../../../deps/swactor/crates/distribution/tests/fuzz_ir/event_runtime.rs), [generator](../../../deps/swactor/crates/distribution/tests/fuzz_ir/event_generate.rs), [negative-oracle tests](../../../deps/swactor/crates/distribution/tests/fuzz_ir/event_oracle_tests.rs).
+- [Classic SWIM language/model/executor](../../../deps/swactor/crates/distribution/tests/fuzz_ir/swim.rs).
 
 Current event bounds are two nodes, two actor symbols, one reused service name, up to 320 instructions and 16 callback IDs. Instructions have stable producer identities. Frames are canonicalized for stable referencing; actor messages are not made FIFO. Each product instruction establishes a causal stepping boundary.
 
@@ -380,11 +380,11 @@ The runner stores schema/generator versions, consumes saved programs directly, b
 
 Current files:
 
-- [Runner and worker isolation](../../../crates/process/src/fuzz_ir.rs).
-- [Schema and validator](../../../crates/process/src/fuzz_ir/schema.rs).
-- [Native executor and oracle](../../../crates/process/src/fuzz_ir/runner.rs).
-- [Bounded child fixtures](../../../crates/process/src/fuzz_ir/fixture.rs).
-- [Stable/generated corpus and reduction](../../../crates/process/src/fuzz_ir/corpus.rs).
+- [Runner and worker isolation](../../../deps/swactor/crates/process/src/fuzz_ir.rs).
+- [Schema and validator](../../../deps/swactor/crates/process/src/fuzz_ir/schema.rs).
+- [Native executor and oracle](../../../deps/swactor/crates/process/src/fuzz_ir/runner.rs).
+- [Bounded child fixtures](../../../deps/swactor/crates/process/src/fuzz_ir/fixture.rs).
+- [Stable/generated corpus and reduction](../../../deps/swactor/crates/process/src/fuzz_ir/corpus.rs).
 
 Current modes: `ActorNull`, `ActorPipe`, `ActorTerminal`, `ActorResources`, `StreamPipe`, `StreamTerminal`. The pilot uses disabled telemetry mirroring. It does not prove all `operations.rs` helpers or Windows behavior.
 
@@ -400,23 +400,23 @@ Current metadata includes a Git revision and compiled-source FNV-1a identity hin
 
 The pilot implementation session reported 16 distribution programs and 27 process programs passing, with all corresponding saved JSON replays and oracle/shrinker regressions passing. These are bounded initial results, not exhaustive coverage or a claim about subsequent concurrent changes.
 
-Existing commands are documented in the [development guide](../../development.md#component-behavior-fuzz-irs). Keep them working during extension:
+Existing commands are documented in the [development guide](../../TESTING.md#component-behavior-fuzz-irs). Keep them working during extension:
 
 ```sh
-cargo test --locked -p distribution --test fuzz_ir -- --nocapture
-cargo test --locked -p swactor-process --lib output::fuzz_ir -- --nocapture --test-threads=1
+cargo test --locked --manifest-path deps/swactor/Cargo.toml -p distribution --test fuzz_ir -- --nocapture
+cargo test --locked --manifest-path deps/swactor/Cargo.toml -p swactor-process --lib output::fuzz_ir -- --nocapture --test-threads=1
 
 DISTRIBUTION_FUZZ_REPLAY=/path/to/case.json \
-  cargo test --locked -p distribution --test fuzz_ir programs -- --exact --nocapture
+  cargo test --locked --manifest-path deps/swactor/Cargo.toml -p distribution --test fuzz_ir programs -- --exact --nocapture
 PROCESS_FUZZ_REPLAY=/path/to/case.json \
-  cargo test --locked -p swactor-process --lib output::fuzz_ir::managed_session_programs -- --exact --nocapture
+  cargo test --locked --manifest-path deps/swactor/Cargo.toml -p swactor-process --lib output::fuzz_ir::managed_session_programs -- --exact --nocapture
 ```
 
 ## 6. `swactor`: runtime, lifecycle, inbox and admin programs
 
 ### 6.1 Contract and evidence
 
-Use [actor lifecycle tests](../../../tests/actor_lifecycle.rs), [message delivery tests](../../../tests/message_delivery.rs), [runtime admin tests](../../../tests/runtime_admin.rs), [multicore tests](../../../tests/multicore.rs), [existing property tests](../../../tests/proptest_runtime.rs), [standard-extension tests](../../../tests/std_extension.rs), and [inbox wake Loom model](../../../tests/inbox_wake_loom.rs).
+Use [actor lifecycle tests](../../../deps/swactor/tests/actor_lifecycle.rs), [message delivery tests](../../../deps/swactor/tests/message_delivery.rs), [runtime admin tests](../../../deps/swactor/tests/runtime_admin.rs), [multicore tests](../../../deps/swactor/tests/multicore.rs), [existing property tests](../../../deps/swactor/tests/proptest_runtime.rs), [standard-extension tests](../../../deps/swactor/tests/std_extension.rs), and [inbox wake Loom model](../../../deps/swactor/tests/inbox_wake_loom.rs).
 
 Important existing properties include `budget_limits_per_actor_processing`, `panic_isolation_and_cleanup`, `watch_notification_contract`, `dropping_inbox_or_cancelled_ask_unregisters_address`, `admin_suspend_queues_messages_until_resume`, and rejection of wrong type/address state replacement.
 
@@ -500,7 +500,7 @@ Acceptance requires deterministic replay of controlled programs, explicit reject
 
 ### 7.1 Contract and evidence
 
-Use [engine contract tests](../../../crates/engine/tests/engine_contract.rs), [unit tests](../../../crates/engine/tests/engine_unit.rs), [public engine APIs](../../../crates/engine/src/engine.rs), [time primitives](../../../crates/engine/src/time.rs), and [stepping backend](../../../crates/engine/src/stepping.rs).
+Use [engine contract tests](../../../deps/swactor/crates/engine/tests/engine_contract.rs), [unit tests](../../../deps/swactor/crates/engine/tests/engine_unit.rs), [public engine APIs](../../../deps/swactor/crates/engine/src/engine.rs), [time primitives](../../../deps/swactor/crates/engine/src/time.rs), and [stepping backend](../../../deps/swactor/crates/engine/src/stepping.rs).
 
 Existing evidence includes no ambient Tokio runtime requirement, automatic core driving, non-concurrent worker ticks, actor/supporting-work progress, monotonic clock, timer/interval behavior, and `engine_shutdown_does_not_wait_for_running_blocking_io`.
 
@@ -552,7 +552,7 @@ Shrink preserves engine construction, capability requirements, gate ownership, d
 
 ### 7.5 Build map and acceptance
 
-Proposed `crates/engine/tests/fuzz_ir.rs` and private helper modules, plus a small internal test child only where ownership observation is already private. Deterministic and native profiles remain distinct.
+Proposed `deps/swactor/crates/engine/tests/fuzz_ir.rs` and private helper modules, plus a small internal test child only where ownership observation is already private. Deterministic and native profiles remain distinct.
 
 Acceptance: identical stepped observations on replay; real native progress/non-reentrancy evidence; panic/rejection/join cases; safe shutdown test without claiming forced blocking cancellation; negative-oracle/reduction proof; no new direct task/thread/timer bypasses of compiler policy.
 
@@ -560,7 +560,7 @@ Acceptance: identical stepped observations on replay; real native progress/non-r
 
 ### 8.1 Contract and evidence
 
-Use [codec invariants](../../../crates/transport/tests/codec_invariants.rs), [transport API tests](../../../crates/transport/tests/transport_api.rs), [codec registry](../../../crates/transport/src/codec.rs), [router/transports](../../../crates/transport/src/transport.rs), [JSON codec](../../../crates/transport/src/json_codec.rs), and [crypto wrapper](../../../crates/transport/src/crypto.rs).
+Use [codec invariants](../../../deps/swactor/crates/transport/tests/codec_invariants.rs), [transport API tests](../../../deps/swactor/crates/transport/tests/transport_api.rs), [codec registry](../../../deps/swactor/crates/transport/src/codec.rs), [router/transports](../../../deps/swactor/crates/transport/src/transport.rs), [JSON codec](../../../deps/swactor/crates/transport/src/json_codec.rs), and [crypto wrapper](../../../deps/swactor/crates/transport/src/crypto.rs).
 
 This crate is synchronous. It does not own QUIC framing, connection generations, network retries, eventual delivery or global order. Those belong elsewhere.
 
@@ -611,7 +611,7 @@ Shrinking retains the original registration/conflict, current route producer and
 
 ### 8.5 Build map and acceptance
 
-Proposed `crates/transport/tests/fuzz_ir.rs`, with separate codec, router and crypto operation families if useful. Reuse existing proptest strategies and fixture codecs instead of introducing a new parsing library.
+Proposed `deps/swactor/crates/transport/tests/fuzz_ir.rs`, with separate codec, router and crypto operation families if useful. Reuse existing proptest strategies and fixture codecs instead of introducing a new parsing library.
 
 Acceptance: generated registry/route reuse, independent encoding assertions, all conflict classes, malformed input and receiver-loss outcomes, deterministic saved replay, same-failure reduction, and no false network-order/reliability claims.
 
@@ -619,7 +619,7 @@ Acceptance: generated registry/route reuse, independent encoding assertions, all
 
 ### 9.1 Contract and evidence
 
-Use [telemetry invariant ledger](../../../crates/telemetry/tests/telemetry_invariants.rs), [endpoint tests](../../../crates/telemetry/tests/t_telemetry_endpoint.rs), [legacy real-I/O tests](../../../crates/telemetry/tests/t_telemetry_realio.rs), and the crate's contract.
+Use [telemetry invariant ledger](../../../deps/swactor/crates/telemetry/tests/telemetry_invariants.rs), [endpoint tests](../../../deps/swactor/crates/telemetry/tests/t_telemetry_endpoint.rs), [legacy real-I/O tests](../../../deps/swactor/crates/telemetry/tests/t_telemetry_realio.rs), and the crate's contract.
 
 The subject is the opaque-frame pipeline. Payload semantics belong to records/views. A `Position` is assigned when an accepted submission is drained, across the entire stream, not independently per channel and not at submission time.
 
@@ -689,7 +689,7 @@ Shrink retains registrations, subscriber creation/snapshot boundary, the filling
 
 ### 9.6 Build map and acceptance
 
-Proposed `crates/telemetry/tests/fuzz_ir.rs`, borrowing the existing ledger's concepts rather than replacing it with implementation-derived expectations. Keep endpoint, ingest and wire models separate enough that their order rules cannot leak into one another.
+Proposed `deps/swactor/crates/telemetry/tests/fuzz_ir.rs`, borrowing the existing ledger's concepts rather than replacing it with implementation-derived expectations. Keep endpoint, ingest and wire models separate enough that their order rules cannot leak into one another.
 
 Acceptance: filtered-snapshot/broadcast-live distinction, retention/live boundary, slow/fast isolation, cross-lifetime identity, first-insert behavior, malformed-wire coverage, saved replay and meaningful reduction. Existing UDP real-I/O tests prove envelope preservation/reconstruction of received datagrams, not reliable delivery or QUIC behavior.
 
@@ -697,9 +697,9 @@ Acceptance: filtered-snapshot/broadcast-live distinction, retention/live boundar
 
 ### 10.1 Contract and evidence
 
-Use the existing pilot plus [membership revisions](../../../crates/distribution/tests/membership_revisions.rs), [pending admission](../../../crates/distribution/tests/membership_pending_admission.rs), [directory unbinding](../../../crates/distribution/tests/directory_unbind.rs), [routing](../../../crates/distribution/tests/routing.rs), [gossip data](../../../crates/distribution/tests/gossip_data.rs), [wire tests](../../../crates/distribution/tests/wire.rs), [SWIM core](../../../crates/distribution/tests/swim_core.rs), and [SWIM actor tests](../../../crates/distribution/tests/swim_actor.rs).
+Use the existing pilot plus [membership revisions](../../../deps/swactor/crates/distribution/tests/membership_revisions.rs), [pending admission](../../../deps/swactor/crates/distribution/tests/membership_pending_admission.rs), [directory unbinding](../../../deps/swactor/crates/distribution/tests/directory_unbind.rs), [routing](../../../deps/swactor/crates/distribution/tests/routing.rs), [gossip data](../../../deps/swactor/crates/distribution/tests/gossip_data.rs), [wire tests](../../../deps/swactor/crates/distribution/tests/wire.rs), [SWIM core](../../../deps/swactor/crates/distribution/tests/swim_core.rs), and [SWIM actor tests](../../../deps/swactor/crates/distribution/tests/swim_actor.rs).
 
-Switchboard installs transport-observed event membership. Classic SWIM is a separate same-crate language, not an alternative interpretation of the same generation field.
+Switchshell installs transport-observed event membership. Classic SWIM is a separate same-crate language, not an alternative interpretation of the same generation field.
 
 ### 10.2 Event-language vocabulary and state
 
@@ -775,7 +775,7 @@ Required invariants include no stale ACK completing a new probe, no incorrect pe
 
 Do not pin incidental relay iteration order or packet order where the contract allows several eligible relays. Compare permitted recipient sets/multisets and protocol identities.
 
-Periodic probing, dead-peer sweeps, Lifeguard adjustments and actor-driven scheduling are **separate additional profiles**. Their completion requires independent models and explicit clock/configuration rules; the current frozen/disabled pilot cannot count toward them automatically. They are whole-SWIM completion work, not Switchboard's transport-event membership baseline.
+Periodic probing, dead-peer sweeps, Lifeguard adjustments and actor-driven scheduling are **separate additional profiles**. Their completion requires independent models and explicit clock/configuration rules; the current frozen/disabled pilot cannot count toward them automatically. They are whole-SWIM completion work, not Switchshell's transport-event membership baseline.
 
 ### 10.6 Worked trace and reduction
 
@@ -801,15 +801,15 @@ Negative proof uses a valid observed snapshot with a resurrected route or missin
 
 ### 10.7 Acceptance
 
-Preserve current runner/replay commands and existing two sublanguages. Complete the Switchboard baseline admission and actual route-use gaps, add semantic failure identity/build evidence, and prove that malformed/rejected inputs do not mutate the prior useful state. Report optional classic SWIM profiles separately.
+Preserve current runner/replay commands and existing two sublanguages. Complete the Switchshell baseline admission and actual route-use gaps, add semantic failure identity/build evidence, and prove that malformed/rejected inputs do not mutate the prior useful state. Report optional classic SWIM profiles separately.
 
 ## 11. `iroh-driver`: real endpoints, carrier identity, reconnect and telemetry QUIC
 
 ### 11.1 Contract and evidence
 
-Use [driver specification](../../../crates/iroh-driver/IROH_DRIVER_SPEC.md), [reconnect tests](../../../crates/iroh-driver/src/iroh_driver_reconnect_tests.rs), [driver integration tests](../../../crates/iroh-driver/tests/iroh_driver.rs), [endpoint advertisement tests](../../../crates/iroh-driver/tests/endpoint_advertisement.rs), [telemetry transport tests](../../../crates/iroh-driver/tests/telemetry_transport.rs), and [telemetry adapter](../../../crates/iroh-driver/src/telemetry_transport.rs).
+Use [driver specification](../../../deps/swactor/crates/iroh-driver/IROH_DRIVER_SPEC.md), [reconnect tests](../../../deps/swactor/crates/iroh-driver/src/iroh_driver_reconnect_tests.rs), [driver integration tests](../../../deps/swactor/crates/iroh-driver/tests/iroh_driver.rs), [endpoint advertisement tests](../../../deps/swactor/crates/iroh-driver/tests/endpoint_advertisement.rs), [telemetry transport tests](../../../deps/swactor/crates/iroh-driver/tests/telemetry_transport.rs), and [telemetry adapter](../../../deps/swactor/crates/iroh-driver/src/telemetry_transport.rs).
 
-Baseline runs use `--no-default-features`. The production actor ALPN and telemetry ALPN are distinct. The shell ALPN belongs to Switchboard's application adapter, not the driver's actor codec model.
+Baseline runs use `--no-default-features`. The production actor ALPN and telemetry ALPN are distinct. The shell ALPN belongs to Switchshell's application adapter, not the driver's actor codec model.
 
 ### 11.2 Split the languages
 
@@ -893,7 +893,7 @@ Acceptance requires actual no-default-feature endpoint/actor traffic, stale-gene
 
 ### 12.1 Contract and evidence
 
-Preserve the existing pilot and use [ordered output tests](../../../crates/process/src/output_tests.rs), [stdin tests](../../../crates/process/tests/stdin_process.rs), [stage-two API tests](../../../crates/process/tests/public_api_stage2.rs), [resource tests](../../../crates/process/tests/process_resources.rs), and [Windows tests](../../../crates/process/tests/windows_process.rs).
+Preserve the existing pilot and use [ordered output tests](../../../deps/swactor/crates/process/src/output_tests.rs), [stdin tests](../../../deps/swactor/crates/process/tests/stdin_process.rs), [stage-two API tests](../../../deps/swactor/crates/process/tests/public_api_stage2.rs), [resource tests](../../../deps/swactor/crates/process/tests/process_resources.rs), and [Windows tests](../../../deps/swactor/crates/process/tests/windows_process.rs).
 
 There are two distinct output contracts: legacy actor observations are unordered; the unique owned output stream is ordered and bounded. Never apply the stream's arrival order to actor notifications.
 
@@ -961,9 +961,9 @@ Add bounded coverage for:
 4. Telemetry mirroring after resolving the documented mirror contract: upstream behavior is independent of mirror admission failure; duplicate labels and malformed labels reject at the proper boundary.
 5. Owned descendants and native foreground/background process groups in separate safe fixture profiles. Keep ordinary cleanup, deliberate escape and hard daemon death distinct.
 6. Native Windows pipe and ConPTY adapters using real process handles/Jobs, argv escaping, environment/cwd, console-control behavior and atomic process/Job admission.
-7. Representative public supporting helpers used by Switchboard/fleet tooling, when in the selected call path: supervised command output, wait/watch cancellation, line/raw stream mapping, submission rejection and ownership return. Their semantics need a separate small operation language rather than being forced into managed `Session` state.
+7. Representative public supporting helpers used by Switchshell/fleet tooling, when in the selected call path: supervised command output, wait/watch cancellation, line/raw stream mapping, submission rejection and ownership return. Their semantics need a separate small operation language rather than being forced into managed `Session` state.
 
-For broader whole-crate helper coverage, inventory all exports in [lib.rs](../../../crates/process/src/lib.rs). Unix descriptors and Linux procfs identity helpers are platform-specific. A managed-session pass does not qualify every helper automatically.
+For broader whole-crate helper coverage, inventory all exports in [lib.rs](../../../deps/swactor/crates/process/src/lib.rs). Unix descriptors and Linux procfs identity helpers are platform-specific. A managed-session pass does not qualify every helper automatically.
 
 ### 12.6 Worked trace and reduction
 
@@ -996,9 +996,9 @@ Acceptance preserves the existing Linux pilot and closes the selected baseline g
 
 ### 13.1 Contract and evidence
 
-Use [dashboard README](../../../crates/dashboard/README.md), [live explorer](../../../crates/dashboard/src/live_explorer.rs), [fleet/control-plane projection](../../../crates/dashboard/src/control_plane.rs), [view registry](../../../crates/dashboard/src/view.rs), [store](../../../crates/dashboard/src/store.rs), [server](../../../crates/dashboard/src/server.rs), and [remote telemetry adapter](../../../crates/dashboard/src/remote_telemetry.rs).
+Use [dashboard README](../../../deps/swactor/crates/dashboard/README.md), [live explorer](../../../deps/swactor/crates/dashboard/src/live_explorer.rs), [fleet/control-plane projection](../../../deps/swactor/crates/dashboard/src/control_plane.rs), [view registry](../../../deps/swactor/crates/dashboard/src/view.rs), [store](../../../deps/swactor/crates/dashboard/src/store.rs), [server](../../../deps/swactor/crates/dashboard/src/server.rs), and [remote telemetry adapter](../../../deps/swactor/crates/dashboard/src/remote_telemetry.rs).
 
-Existing live-explorer tests cover quiet-channel retention, newer-lifetime eviction, stale stream limits and snapshot payload bounds. Optional `demo-control` properties do not qualify the read-only telemetry view path used by Switchboard.
+Existing live-explorer tests cover quiet-channel retention, newer-lifetime eviction, stale stream limits and snapshot payload bounds. Optional `demo-control` properties do not qualify the read-only telemetry view path used by Switchshell.
 
 ### 13.2 Split projection, adapter and browser proofs
 
@@ -1014,7 +1014,7 @@ Operations: create dashboard/config; register known test view/plugin where suppo
 
 Symbols identify full stream `(node, life)`, channel, actor address, view, request and subscriber. The model tracks stream generation, per-channel frame suffix, activity time, stale/live pools, selected decoded fields, actor rows, bounded outputs, recent-frame window and SSE outcomes.
 
-For Switchboard baseline, generate `runtime.actors`, `switchboard.node`, stream/origin metadata and relevant process-output records, plus unknown/malformed inputs. Provisioning/Myelin-specific view folds may be an additional dashboard-whole-crate profile; their appearance in a generic dashboard module does not pull provisioning crates into Switchboard's dependency closure.
+For Switchshell baseline, generate `runtime.actors`, `switchboard.node`, stream/origin metadata and relevant process-output records, plus unknown/malformed inputs. Provisioning/Myelin-specific view folds may be an additional dashboard-whole-crate profile; their appearance in a generic dashboard module does not pull provisioning crates into Switchshell's dependency closure.
 
 ### 13.4 Invariants and exact current boundaries
 
@@ -1057,11 +1057,11 @@ Proposed crate-local `fuzz_ir` modules with private child tests next to time-sen
 
 Acceptance requires independent projection expectations, bounded snapshot/retention cases, actual query/HTTP status/body behavior, explicit SSE lag, saved replay/reduction and no accidental `demo-control` enablement. Any claim about the displayed page additionally requires actual browser evidence on the changed surface.
 
-## 14. `switchboard`: local application IRs below fleet E2E
+## 14. `switchshell`: local application IRs below fleet E2E
 
 ### 14.1 Contract and evidence
 
-Use [protocol](../../../apps/switchboard/src/protocol.rs), [remote shell](../../../apps/switchboard/src/remote_shell.rs), [CLI pumps](../../../apps/switchboard/src/shell_cli.rs), [terminal adapter](../../../apps/switchboard/src/cli_terminal.rs), [name bindings](../../../apps/switchboard/src/names.rs), [local control](../../../apps/switchboard/src/local_control.rs), [bootstrap](../../../apps/switchboard/src/bootstrap.rs), [lifecycle](../../../apps/switchboard/src/lifecycle.rs), [membership composition](../../../apps/switchboard/src/cluster.rs), [telemetry composition](../../../apps/switchboard/src/telemetry.rs), and the production [composition root](../../../apps/switchboard/src/main.rs).
+Use [protocol](../../../src/protocol.rs), [remote shell](../../../src/remote_shell.rs), [CLI pumps](../../../src/shell_cli.rs), [terminal adapter](../../../src/cli_terminal.rs), [name bindings](../../../src/names.rs), [local control](../../../src/local_control.rs), [bootstrap](../../../src/bootstrap.rs), [lifecycle](../../../src/lifecycle.rs), [membership composition](../../../src/cluster.rs), [telemetry composition](../../../src/telemetry.rs), and the production [composition root](../../../src/main.rs).
 
 The binary's unit-test configuration currently excludes several composition-root modules and production-only service paths. A passing unit-test target does not prove those paths. Introduce only the smallest testable pure seam needed, or exercise the production binary through the E2E runner; do not substitute a permissive test service for authorization.
 
@@ -1215,14 +1215,14 @@ This table records the original layout proposal. Implemented paths and execution
 | Owner | Planned registration | Private implementation grouping |
 |---|---|---|
 | Core | `tests/fuzz_ir.rs` | `tests/fuzz_ir/` for case/model/runtime/generation/reduction |
-| Engine | `crates/engine/tests/fuzz_ir.rs` | Stepped/native profiles plus private ownership tests if needed |
-| Transport | `crates/transport/tests/fuzz_ir.rs` | Registry/router/crypto languages |
-| Telemetry | `crates/telemetry/tests/fuzz_ir.rs` | Endpoint/retention/ingest/wire models |
+| Engine | `deps/swactor/crates/engine/tests/fuzz_ir.rs` | Stepped/native profiles plus private ownership tests if needed |
+| Transport | `deps/swactor/crates/transport/tests/fuzz_ir.rs` | Registry/router/crypto languages |
+| Telemetry | `deps/swactor/crates/telemetry/tests/fuzz_ir.rs` | Endpoint/retention/ingest/wire models |
 | Distribution | Existing `tests/fuzz_ir.rs` | Extend current event/SWIM modules; add admission/wire modules when needed |
 | Driver | Test-only child following reconnect-test pattern; optional integration `tests/fuzz_ir.rs` | Shared local case types; real endpoint executor; telemetry wire language |
 | Process | Existing `output::fuzz_ir` | Extend current schema/runner/corpus; add native Windows/helper profiles separately |
 | Dashboard | Test-only `fuzz_ir` child modules and/or `tests/fuzz_ir.rs` | Projection clocks/private access; HTTP/SSE adapter kept distinct |
-| Switchboard | Test-only binary `fuzz_ir` module | Frames, names, sessions, IPC/terminal, lifecycle |
+| Switchshell | Test-only binary `fuzz_ir` module | Frames, names, sessions, IPC/terminal, lifecycle |
 
 Use ordinary modules, not mandatory one-file-per-concept boilerplate. A small language may fit in one file. Avoid test-only public exports or compatibility re-exports just to normalize file layout.
 
@@ -1240,7 +1240,7 @@ New runners should follow the pilots' environment shape:
 <PREFIX>_FUZZ_ARTIFACT_DIR
 ```
 
-Proposed prefixes: `SWACTOR`, `ENGINE`, `TRANSPORT`, `TELEMETRY`, `IROH_DRIVER`, `DASHBOARD`, and `SWITCHBOARD_COMPONENT`. Retain `DISTRIBUTION` and `PROCESS` unchanged. Keep `SWITCHBOARD_COMPONENT` distinct from existing fleet/E2E controls.
+Proposed prefixes: `SWACTOR`, `ENGINE`, `TRANSPORT`, `TELEMETRY`, `IROH_DRIVER`, `DASHBOARD`, and `SWITCHSHELL_COMPONENT`. Retain `DISTRIBUTION` and `PROCESS` unchanged. Keep `SWITCHSHELL_COMPONENT` distinct from existing fleet/E2E controls.
 
 Each runner documents whether `CASES` means total programs, per-language programs, or additional generated programs after a stable corpus. Do not silently normalize the two existing pilots' different count semantics.
 
@@ -1253,13 +1253,13 @@ The standalone E2E CLI keeps its own plan/run/replay/shrink/cleanup interface sp
 These commands originated as the implementation proposal. Consult the ledger for actual executed results and unsupported lanes; a listed command is not a passing qualification claim:
 
 ```sh
-cargo test --locked -p swactor --features serde,transport --test fuzz_ir -- --nocapture
-cargo test --locked -p swactor-engine --test fuzz_ir -- --nocapture
-cargo test --locked -p swactor-transport --test fuzz_ir -- --nocapture
-cargo test --locked -p telemetry --test fuzz_ir -- --nocapture
-cargo test --locked -p iroh-driver --no-default-features --lib fuzz_ir -- --nocapture
-cargo test --locked -p dashboard --lib fuzz_ir -- --nocapture
-cargo test --locked -p switchboard --bin switchboard fuzz_ir -- --nocapture
+cargo test --locked --manifest-path deps/swactor/Cargo.toml -p swactor --features serde,transport --test fuzz_ir -- --nocapture
+cargo test --locked --manifest-path deps/swactor/Cargo.toml -p swactor-engine --test fuzz_ir -- --nocapture
+cargo test --locked --manifest-path deps/swactor/Cargo.toml -p swactor-transport --test fuzz_ir -- --nocapture
+cargo test --locked --manifest-path deps/swactor/Cargo.toml -p telemetry --test fuzz_ir -- --nocapture
+cargo test --locked --manifest-path deps/swactor/Cargo.toml -p iroh-driver --no-default-features --lib fuzz_ir -- --nocapture
+cargo test --locked --manifest-path deps/swactor/Cargo.toml -p dashboard --lib fuzz_ir -- --nocapture
+cargo test --locked -p switchshell --bin switchshell fuzz_ir -- --nocapture
 ```
 
 If a private-access requirement leads to an integration rather than unit target, record the actual selected command and test path in the owning section/README when delivered. Do not leave commands pointing at a permanently skipped or nonexistent target.
@@ -1294,7 +1294,7 @@ Use the following as **initial design budgets**, not product limits or measured 
 | Process Linux | Preserve validated existing pilot limits initially | Per-operation/case watchdog plus reserved parent cleanup |
 | Driver native | 2–3 owned endpoints/principals, at most a few concurrent connections/collectors, short typed programs | Case bounds must fit actual liveness/retry policy; do not compress real 30-second receive-progress obligations into a 2-second test |
 | Dashboard projection | Small stream/channel set normally; explicit cap-crossing scenarios for 500-frame and 50-stale boundaries | Virtual activity time; separate HTTP/SSE native fuse |
-| Switchboard local | Small frame/name/session set, two simultaneous sessions for isolation, boundary payloads | Engine clocks where possible; real terminal/process watchdog where required |
+| Switchshell local | Small frame/name/session set, two simultaneous sessions for isolation, boundary payloads | Engine clocks where possible; real terminal/process watchdog where required |
 
 A cap-crossing seed may have a distinct admitted profile; do not accidentally prohibit a required boundary test with an undersized generic generator cap. Conversely, do not raise every generated case's limits just to accommodate one rare boundary.
 
@@ -1339,7 +1339,7 @@ Do not make a long soak a prerequisite for every local edit. Do not use a short 
 | G. Driver IR | Real no-default-feature endpoint/carrier/telemetry programs | Existing engine, transport, telemetry fixtures | Auth/generation/reconnect/cancel and real receipt evidence |
 | H. Process completion | Selected Linux gaps; explicit Windows/native helper lanes | Existing pilot/engine capabilities | Actual native ownership, bytes/status and platform-specific ledgers |
 | I. Dashboard IR | Projection plus HTTP/SSE | Existing telemetry types and clock seams | Independent view model, caps/lifetimes/query/lag; browser proof only for visual claims |
-| J. Switchboard local IR | Frame/pump/name/IPC/terminal/lifecycle languages | Existing component APIs, not all fuzzers completed | Real application-level boundaries with exact limits and durable-state semantics |
+| J. Switchshell local IR | Frame/pump/name/IPC/terminal/lifecycle languages | Existing component APIs, not all fuzzers completed | Real application-level boundaries with exact limits and durable-state semantics |
 | K. Composition qualification | E2E handoff and regression promotion | Companion E2E runner and production binary | Full CLI/IPC/network/member/shell path, fresh recovery and platform evidence |
 
 B/C/D/E can proceed independently after their local contracts are pinned. F/H extend the existing pilots. G/I/J may build adapters against existing product APIs while the lower-level fuzzers are being implemented; they must not wait for a shared fuzz framework. K must not replace unfinished component evidence with a fleet smoke test.
@@ -1380,7 +1380,7 @@ A language is complete only when all applicable items have evidence:
 | Driver | Old carrier evicts current connection | Generation/carrier binding | Real replacement and captured old event |
 | Process | Duplicate terminal or wrong successful output byte | Lifecycle/output bytes | Native spawn, output/terminal observation, relevant readiness |
 | Dashboard | Old lifetime appears in current snapshot | Lifetime/projection | New-life ingestion before late old-life frame |
-| Switchboard | Command routed to substitute; partial frame counted twice | Pin identity/partial-read | Durable pin/substitute or pinned read/watchdog boundary |
+| Switchshell | Command routed to substitute; partial frame counted twice | Pin identity/partial-read | Durable pin/substitute or pinned read/watchdog boundary |
 
 These checks qualify the oracle/reducer, not the product's tolerance of injected lies. Production remains unchanged during them.
 

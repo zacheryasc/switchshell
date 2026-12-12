@@ -17,11 +17,11 @@ use std::time::{Duration, SystemTime};
 
 use tempfile::TempDir;
 
-use switchboard_ssh_shim_support::openssh::{
+use switchshell_ssh_shim_support::openssh::{
     BridgePlatform, BridgeSupport, BridgeUnavailable, OpenSshVersion, Probe, Search,
     bridge_support, bridge_support_on, probe,
 };
-use switchboard_ssh_shim_support::types::{PlanError, Role};
+use switchshell_ssh_shim_support::types::{PlanError, Role};
 
 /// A `fork` from another test can inherit a fixture's write descriptor
 /// between `fs::write` and the probe's `execve`, which fails with `ETXTBSY`.
@@ -40,7 +40,7 @@ impl Fixture {
         let temp = TempDir::new().expect("temp directory");
         let bin = temp.path().join("bin");
         fs::create_dir_all(&bin).unwrap();
-        let current_exe = bin.join("switchboard");
+        let current_exe = bin.join("switchshell");
         fs::write(&current_exe, b"shim").unwrap();
         Self {
             temp,

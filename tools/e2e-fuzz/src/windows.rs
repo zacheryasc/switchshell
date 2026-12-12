@@ -345,14 +345,14 @@ mod native {
             evidence: &mut Evidence,
         ) -> Result<Self, Failure> {
             let owner =
-                PathBuf::from(std::env::var_os("SWITCHBOARD_E2E_ROOT").ok_or_else(|| {
+                PathBuf::from(std::env::var_os("SWITCHSHELL_E2E_ROOT").ok_or_else(|| {
                     fail(FailureClass::Harness, "supervisor-root", "missing owner")
                 })?);
-            let nonce = std::env::var("SWITCHBOARD_E2E_NONCE")
+            let nonce = std::env::var("SWITCHSHELL_E2E_NONCE")
                 .map_err(|e| fail(FailureClass::Harness, "supervisor-nonce", e))?;
             let root = owner.join("private").join(format!("windows-{ordinal}"));
             fs::create_dir_all(root.join("bin")).map_err(io)?;
-            let binary = root.join("bin/switchboard.exe");
+            let binary = root.join("bin/switchshell.exe");
             fs::copy(&inputs.binary, &binary).map_err(io)?;
             let mut digest = Sha256::new();
             let mut source = File::open(&binary).map_err(io)?;
@@ -452,7 +452,7 @@ mod native {
                     let caps = if *id == 0 {
                         json!(["telemetry"])
                     } else if *other_id == 0 {
-                        json!(["shell", "copy", "telemetry", "machine"])
+                        json!(["shell", "copy", "telemetry"])
                     } else {
                         json!(["telemetry"])
                     };
@@ -491,10 +491,10 @@ mod native {
                 .env("POWERSHELL_TELEMETRY_OPTOUT", "1")
                 .env("POWERSHELL_UPDATECHECK", "Off")
                 .env(
-                    "SWITCHBOARD_E2E_ROOT",
-                    std::env::var_os("SWITCHBOARD_E2E_ROOT").unwrap_or_default(),
+                    "SWITCHSHELL_E2E_ROOT",
+                    std::env::var_os("SWITCHSHELL_E2E_ROOT").unwrap_or_default(),
                 )
-                .env("SWITCHBOARD_E2E_NONCE", &self.nonce);
+                .env("SWITCHSHELL_E2E_NONCE", &self.nonce);
             // Windows loader/system services require SystemRoot. PATH only
             // locates the explicitly selected shell, never user profiles.
             for key in ["SystemRoot", "WINDIR", "PATH", "PATHEXT", "COMSPEC"] {

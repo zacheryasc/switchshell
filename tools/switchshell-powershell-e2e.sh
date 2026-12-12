@@ -3,10 +3,10 @@
 set -Eeuo pipefail
 umask 077
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-runner=${SWITCHBOARD_E2E_RUNNER:-$root/target/debug/switchboard-e2e-fuzz}
-binary=$root/target/debug/switchboard
-windows_binary=$root/target/x86_64-pc-windows-gnu/debug/switchboard.exe
-image=switchboard-terminal-wine:local
+runner=${SWITCHSHELL_E2E_RUNNER:-$root/target/debug/switchshell-e2e-fuzz}
+binary=$root/target/debug/switchshell
+windows_binary=$root/target/x86_64-pc-windows-gnu/debug/switchshell.exe
+image=switchshell-terminal-wine:local
 artifacts=
 while (( $# )); do
     case $1 in
@@ -17,9 +17,9 @@ while (( $# )); do
         *) printf 'Usage: %s [--binary PATH] [--windows-binary PATH] [--image ID] [--artifacts NEW_DIRECTORY]\nNo external relay is used.\n' "$0" >&2; exit 2 ;;
     esac
 done
-[[ -x $runner ]] || { printf 'Build switchboard-e2e-fuzz before running this gate.\n' >&2; exit 2; }
+[[ -x $runner ]] || { printf 'Build switchshell-e2e-fuzz before running this gate.\n' >&2; exit 2; }
 if [[ -z $artifacts ]]; then
-    parent=$(mktemp -d "${TMPDIR:-/tmp}/switchboard-powershell-e2e.XXXXXXXX")
+    parent=$(mktemp -d "${TMPDIR:-/tmp}/switchshell-powershell-e2e.XXXXXXXX")
     artifacts=$parent/artifacts
     plan=$parent/plan.json
 else

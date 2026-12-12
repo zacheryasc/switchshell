@@ -1,0 +1,9 @@
+[unstable]
+profile-hint-mostly-unused = true
+
+[build]
+rustc-workspace-wrapper = "tools/actor-control-flow-lint/workspace-rustc.py"
+
+[alias]
+xtask = "run --locked --package xtask --"
+switchshell-dist = "build --locked --profile switchshell-dist -p switchshell --bin switchshell --features tracing/release_max_level_off,log/release_max_level_off"

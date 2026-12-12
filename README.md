@@ -1,40 +1,88 @@
-# Switchboard
+# Switchshell
 
-Switchboard connects persistent devices over authenticated QUIC, with
+Switchshell connects persistent devices over authenticated QUIC, with
 capability-authorized remote shells, direct execution, streaming file copies, and a
 local live fleet dashboard with optional wire measurements. It needs no Myelin,
 SSH, Docker, provisioning service, or VPN.
 
-Commands below run from the repository root. See the [behavior contract](SWITCHBOARD_SPEC.md)
-and [testing and platform qualification guide](TESTING.md) for acceptance details.
+Commands below run from the repository root. See the [behavior contract](docs/SWITCHSHELL_SPEC.md)
+and [testing and platform qualification guide](docs/TESTING.md) for acceptance details.
 
-For a standalone phone app with baked settings, see [Swactor Files for Android](../switchboard-files/README.md).
+## Your devices, local authority
 
-The experimental [Machine Resources feature](../../tools/swactor-machine/README.md)
-is not included in default Switchboard builds.
+- **Reach machines across NAT.** Authenticated QUIC connections use direct paths
+  when possible and relays when necessary.
+- **Use names backed by keys.** Persistent identities and remembered name bindings
+  survive restarts. Each node grants or revokes capabilities in its own ACL;
+  there is no global operator key.
+- **Keep the real terminal.** Interactive shells support editing, resizing and
+  Ctrl-C; direct exec preserves arguments, binary stdin, separate stdout/stderr
+  and the program's exit status.
+- **See the fleet.** Inspect hardware, runtime tasks, and live session I/O.
+  Compare transport RTT with daemon echo RTT and see direct or relayed paths
+  in the topology.
+- **Run it as a daemon.** The same executable serves as either side, under
+  the host's existing supervisor: systemd, SysV or OpenWrt procd.
+
+With the nodes running:
+
+```sh
+switchshell connect laptop
+switchshell exec laptop -- uname -a
+printf 'exact input bytes' | switchshell exec laptop -- cat
+switchshell exec laptop -- cat /remote/file > local-file
+switchshell exec laptop -- sh -c 'cat > "$1"' sh /remote/file < local-file
+```
+
+`exec` does not implicitly interpret shell syntax. These redirected streams are ordinary
+reads/writes, not resumable or atomic file replacement. No port forwarding,
+SFTP compatibility or session reattachment is implied.
+
+On Switchshell's local dashboard, open **Fleet** and expand **Wire vitals**
+on a device card. Open **Topology** to see the observed paths between devices.
+
+![Switchshell Fleet with Wire vitals expanded for a disposable member](docs/images/switchshell-fleet.webp)
+
+## Build from source
+
+Use a native SHA-256 Git checkout of Switchshell, not a source archive. Install
+Git with SHA-256 support and Rust via rustup. From the repository root:
+
+```sh
+git submodule update --init
+cargo build --locked
+cargo run -- --version
+cargo switchshell-dist
+```
+
+The version is the raw Switchshell Git commit ID, with a `-dirty` suffix for
+local changes. Git checks out the pinned Swactor libraries in `deps/swactor`;
+Cargo uses local paths, so it need not fetch a SHA-256 repository or build
+Swactor applications. Initialize the submodule in each new worktree.
+
+For a local dependency override, create a branch in `deps/swactor` and edit
+or check out the Swactor revision there. Build from the Switchshell root as
+usual. Don't stage the changed submodule pointer for a local experiment.
+Commit or stash your Swactor changes inside the submodule, then run
+`git submodule update --init --checkout deps/swactor` from the root to restore
+the pinned revision.
 
 ## Connect your first member
 
-Builds require Git and a native SHA-256 checkout, not a source archive or the old
-SHA-1 repository:
-
 ```sh
-git clone --branch development https://github.com/zacheryasc/swactor.git
-cd swactor
-cargo build --locked -p switchboard
 umask 077
-mkdir -p .config/switchboard
-test -f .config/switchboard/bootstrap.json || \
-  cp apps/switchboard/bootstrap.json .config/switchboard/bootstrap.json
-target/debug/switchboard identity --state .config/switchboard
+mkdir -p .config/switchshell
+test -f .config/switchshell/bootstrap.json || \
+  cp bootstrap.json .config/switchshell/bootstrap.json
+target/debug/switchshell identity --state .config/switchshell
 ```
 
 **First node:** the printed public ID is this node's identity. Start it with the
 version 2 bootstrap beside the executable:
 
 ```sh
-cp .config/switchboard/bootstrap.json target/debug/bootstrap.json
-target/debug/switchboard --state .config/switchboard --name laptop
+cp .config/switchshell/bootstrap.json target/debug/bootstrap.json
+target/debug/switchshell --state .config/switchshell --name laptop
 ```
 
 The startup output lists the node ID, admitted peers, dashboard URL (normally
@@ -44,53 +92,53 @@ every node authorizes peers through its own `access.json` ACL.
 On a second machine, put a platform-compatible executable from the same revision
 and a version 2 `bootstrap.json` in one directory. Its `peers` list may contain
 the first node's public ID as a seed. Copy only those two files, not another
-node's state or private key. Switchboard always reads bootstrap beside the
+node's state or private key. Switchshell always reads bootstrap beside the
 executable, regardless of the working directory.
 
 After the second node prints its ID, grant access explicitly on each side:
 
 ```sh
 # on the first node
-switchboard grant <second-node-id> --caps shell,copy,telemetry,machine --label t480
+switchshell grant <second-node-id> --caps shell,copy,telemetry --label t480
 # on the second node
-switchboard grant <first-node-id> --caps shell,copy,telemetry,machine --label laptop
+switchshell grant <first-node-id> --caps shell,copy,telemetry --label laptop
 ```
 
 The first node also needs the second node's ID in its ACL or bootstrap `peers`
-to dial it; `grant` adds it. `switchboard peers` shows the ACL and the signed
+to dial it; `grant` adds it. `switchshell peers` shows the ACL and the signed
 peer map known to the local node.
 
-For distribution, run `cargo switchboard-dist` and copy
-`target/switchboard-dist/switchboard` (or `switchboard.exe`). The command strips
+For distribution, run `cargo switchshell-dist` and copy
+`target/switchshell-dist/switchshell` (or `switchshell.exe`). The command strips
 symbols, uses size optimization and whole-program linking, and keeps speed
 optimization for QUIC, cryptography and compression. It also omits internal
 `tracing`/`log` callsites: the standalone executable installs no subscriber or
-logger. CLI diagnostics, dashboard telemetry, `switchboard trace` reports and
-`SWITCHBOARD_TRACE` recordings are unchanged. Use a regular `--release` build
+logger. CLI diagnostics, dashboard telemetry, `switchshell trace` reports and
+`SWITCHSHELL_TRACE` recordings are unchanged. Use a regular `--release` build
 for profiling with symbols and internal instrumentation.
 
 To reduce transfer size without changing the installed executable, compress it
-with `zstd -9 -k target/switchboard-dist/switchboard`. Transfer the `.zst` and
-decompress it once with `zstd -d switchboard.zst`, then set the executable bit
-if needed. Switchboard runs the extracted executable, not the archive.
+with `zstd -9 -k target/switchshell-dist/switchshell`. Transfer the `.zst` and
+decompress it once with `zstd -d switchshell.zst`, then set the executable bit
+if needed. Switchshell runs the extracted executable, not the archive.
 
 ### Linux
 
-On a new systemd node, from the directory containing `switchboard` and the
+On a new systemd node, from the directory containing `switchshell` and the
 version 2 `bootstrap.json`:
 
 ```sh
-chmod +x switchboard
-sudo ./switchboard install-service
+chmod +x switchshell
+sudo ./switchshell install-service
 ```
 
-This enables **Switchboard Remote Access** at boot. Requests from peers granted
-`shell`, `copy`, or `machine` in this node's `access.json` run as host root; no
+This enables **Switchshell Remote Access** at boot. Requests from peers granted
+`shell` or `copy` in this node's `access.json` run as host root; no
 remote `sudo` is needed. Share the device ID printed by setup with the
 administrators of nodes that should control it, then grant those keys locally.
 
-Use `sudo systemctl disable --now switchboard-remote-access.service` to turn
-off access, or `sudo /opt/switchboard-remote-access/switchboard uninstall-service`
+Use `sudo systemctl disable --now switchshell-remote-access.service` to turn
+off access, or `sudo /opt/switchshell-remote-access/switchshell uninstall-service`
 to remove the service and its identity.
 
 On Linux with another supervisor, run the node as root with `--host-admin`
@@ -98,8 +146,8 @@ and a private `--state` directory. For an unprivileged node or a macOS node,
 run from the executable directory:
 
 ```sh
-chmod +x switchboard
-./switchboard --name laptop
+chmod +x switchshell
+./switchshell --name laptop
 ```
 
 The startup output lists the node ID, admitted peers, and dashboard URL. Check
@@ -108,8 +156,8 @@ printed IDs match. Then, on a node whose key the target granted `shell`, under
 the same user and application-data environment as that local daemon:
 
 ```sh
-target/debug/switchboard exec <node-id> -- uname -s
-target/debug/switchboard connect <node-id>
+target/debug/switchshell exec <node-id> -- uname -s
+target/debug/switchshell connect <node-id>
 ```
 
 The first command prints the target's OS name; the second opens its shell.
@@ -118,19 +166,19 @@ card or open **Topology** to see how the devices are connected.
 
 ### Windows 11 ZIP
 
-Extract the ZIP, open **Install Switchboard.cmd**, and approve administrator
-access and Windows UAC. **Switchboard Remote Access** runs as LocalSystem
+Extract the ZIP, open **Install Switchshell.cmd**, and approve administrator
+access and Windows UAC. **Switchshell Remote Access** runs as LocalSystem
 without a window and starts on every boot, before anyone signs in. Share the
 device ID shown by setup with the administrators of nodes that should control
 it; each of those nodes needs this node's ID in its ACL, and this node needs
 their keys granted locally.
 
-To stop access until you re-enable it, stop and disable **Switchboard Remote
+To stop access until you re-enable it, stop and disable **Switchshell Remote
 Access** in Windows Services. To remove it and its device identity, run
-**Uninstall Switchboard.cmd** from the extracted ZIP.
+**Uninstall Switchshell.cmd** from the extracted ZIP.
 
 To build a ZIP for your own nodes from a clean checkout, run
-`bash apps/switchboard/windows/package.sh BOOTSTRAP.json OUTPUT.zip` on Linux
+`bash packaging/windows/package.sh BOOTSTRAP.json OUTPUT.zip` on Linux
 with the Windows GNU target and MinGW linker installed. Give recipients only the
 resulting ZIP, never a node's private state.
 
@@ -140,10 +188,10 @@ The same executable serves all three names, so role selection comes only from
 the name it is invoked as. Build a bundle from a clean checkout:
 
 ```sh
-cargo xtask switchboard-bundle --target x86_64-unknown-linux-gnu --out target/switchboard-bundle
+cargo xtask switchshell-bundle --target x86_64-unknown-linux-gnu --out target/switchshell-bundle
 # optional: bundle the OpenSSH client/server programs as a last-resort fallback
-cargo xtask switchboard-bundle --target x86_64-unknown-linux-gnu \
-  --with-openssh /path/to/openssh/bin --out target/switchboard-bundle
+cargo xtask switchshell-bundle --target x86_64-unknown-linux-gnu \
+  --with-openssh /path/to/openssh/bin --out target/switchshell-bundle
 ```
 
 Add `--with-openssh` only when redistributing its binaries is acceptable; the
@@ -151,13 +199,13 @@ result includes their license. Bundle output is reproducible when
 `SOURCE_DATE_EPOCH` is fixed, and `BUILD-INFO.json` records the target and
 component hashes.
 
-Run the installer from the extracted bundle (`BUNDLE/bin/switchboard`):
+Run the installer from the extracted bundle (`BUNDLE/bin/switchshell`):
 
 | Mode | Command | Result |
 | --- | --- | --- |
-| User | `BUNDLE/bin/switchboard install --user` | Bundle under `~/.local/share/switchboard/client`, role links in its `bin/`; prints the PATH line |
-| System | `sudo BUNDLE/bin/switchboard install --system` | Bundle under `/usr/local/libexec/switchboard/client`, links in `/usr/local/bin`; never `/usr/bin/ssh` |
-| Portable | `BUNDLE/bin/switchboard install --portable --prefix DIR` | Uses an extracted bundle in place; run `DIR/bin/ssh` or add `DIR/bin` to PATH |
+| User | `BUNDLE/bin/switchshell install --user` | Bundle under `~/.local/share/switchshell/client`, role links in its `bin/`; prints the PATH line |
+| System | `sudo BUNDLE/bin/switchshell install --system` | Bundle under `/usr/local/libexec/switchshell/client`, links in `/usr/local/bin`; never `/usr/bin/ssh` |
+| Portable | `BUNDLE/bin/switchshell install --portable --prefix DIR` | Uses an extracted bundle in place; run `DIR/bin/ssh` or add `DIR/bin` to PATH |
 
 The user installer prints the line to add to your shell profile; it does not
 edit profiles itself. For system installs, ensure `/usr/local/bin` precedes
@@ -165,19 +213,19 @@ edit profiles itself. For system installs, ensure `/usr/local/bin` precedes
 
 > **PATH shadowing:** the shim only runs when its directory comes first. Calling
 > `/usr/bin/ssh` directly, or having `/usr/bin` earlier in PATH, bypasses
-> Switchboard behavior and uses plain OpenSSH. Check with `ssh -V` and by
+> Switchshell behavior and uses plain OpenSSH. Check with `ssh -V` and by
 > inspecting which `ssh` your shell resolves.
 
-`switchboard uninstall --user`, `switchboard uninstall --system`, or
-`switchboard uninstall --portable --prefix DIR` (using the installed or
+`switchshell uninstall --user`, `switchshell uninstall --system`, or
+`switchshell uninstall --portable --prefix DIR` (using the installed or
 extracted binary) removes only bundle and shim files. It never removes `~/.ssh`,
 user configuration, keys, known hosts, or system OpenSSH.
 
 Delegated calls use the OS OpenSSH client first and the bundled client only when
-the OS client is unavailable. Set `SWITCHBOARD_SSH_OPENSSH` to an executable or
+the OS client is unavailable. Set `SWITCHSHELL_SSH_OPENSSH` to an executable or
 directory to override discovery; an invalid override fails instead of falling
 back. A public or unenrolled host uses direct OpenSSH, and existing
-`~/.ssh/config` applies there. `SWITCHBOARD_SSH_NO_DIRECT=1` forbids direct
+`~/.ssh/config` applies there. `SWITCHSHELL_SSH_NO_DIRECT=1` forbids direct
 transport for enrolled peers.
 
 ### Doctor expectations
@@ -203,13 +251,13 @@ the telemetry lifetime. State defaults to a per-user directory; `--state DIR`
 overrides identity storage. Never share a state directory between running nodes.
 Ctrl-C or SIGTERM stops a node.
 
-`--version` / `-V` embeds the full 64-character Git commit, plus `-dirty` for staged,
+`--version` / `-V` prints the full 64-character Git commit, plus `-dirty` for staged,
 unstaged, or non-ignored untracked changes anywhere in the checkout. It needs no
 runtime Git or configuration, and refreshes on each build without `cargo clean`.
 This is source provenance, not a binary/toolchain fingerprint; install only clean
 commits. A running daemon must be restarted after its binary is replaced: clients
 verify the daemon's build over the control socket and refuse a mismatched daemon
-instead of failing later with an opaque frame error. Follow the [live release procedure](../../README.md#live-release-procedure)
+instead of failing later with an opaque frame error. Follow the [live release procedure](#live-release-procedure)
 for building, staging, restarting, verification, and rollback.
 
 ## Trust, enrollment, and names
@@ -225,11 +273,11 @@ they create no identity or transport endpoint. `--state` does **not** relocate t
 per-user control socket.
 
 ```sh
-switchboard status
-switchboard peers
-switchboard grant <node-id> --caps shell,copy,telemetry,machine --label laptop
-switchboard revoke <node-id> --caps shell
-switchboard drop <node-id>
+switchshell status
+switchshell peers
+switchshell grant <node-id> --caps shell,copy,telemetry --label laptop
+switchshell revoke <node-id> --caps shell
+switchshell drop <node-id>
 ```
 
 Friendly names bind to a public key on first use in the local node's `names.json`.
@@ -240,8 +288,8 @@ installation channel before trusting names. Signed peer-map records are hints an
 never grant access.
 
 ```sh
-switchboard connect linux-demo
-switchboard forget-name linux-demo
+switchshell connect linux-demo
+switchshell forget-name linux-demo
 ```
 
 `forget-name` releases only the alias, not the device or existing sessions. The next
@@ -267,11 +315,11 @@ PowerShell disables profiles and uses PSReadLine Emacs bindings; piped PowerShel
 uses text input/output with `-Command -`.
 
 ```sh
-printf 'Write-Output "hello"\nexit 23\n' | switchboard connect windows-wine
-switchboard exec linux-demo -- printf '%s\n' 'one literal argument'
-printf 'input bytes' | switchboard exec linux-demo -- cat
+printf 'Write-Output "hello"\nexit 23\n' | switchshell connect windows-wine
+switchshell exec linux-demo -- printf '%s\n' 'one literal argument'
+printf 'input bytes' | switchshell exec linux-demo -- cat
 # Shell parsing is explicit:
-switchboard exec linux-demo -- sh -c 'uname -a; exit 23'
+switchshell exec linux-demo -- sh -c 'uname -a; exit 23'
 ```
 
 `exec` requires `--` and a program, passes arguments literally, and always uses
@@ -281,13 +329,13 @@ environment, working directory and PATH. Text arguments must be UTF-8 without NU
 empty arguments are preserved; the opening payload is limited to 16 KiB. Upgrade
 both nodes before using `exec`; older nodes reject it.
 
-`cp` copies one regular file between this machine and a Switchboard member,
+`cp` copies one regular file between this machine and a Switchshell member,
 using familiar `scp` operands:
 
 ```sh
-switchboard cp ./build.tar thinkpad:/tmp/
-switchboard cp 'thinkpad:reports/build log.txt' ./
-switchboard cp thinkpad:/var/log/build.log ./thinkpad-build.log
+switchshell cp ./build.tar thinkpad:/tmp/
+switchshell cp 'thinkpad:reports/build log.txt' ./
+switchshell cp thinkpad:/var/log/build.log ./thinkpad-build.log
 ```
 
 Exactly one operand must be `COMPUTER:PATH`. Relative remote paths start in
@@ -318,7 +366,7 @@ Each contained Linux shell or exec has its own PID namespace and `/proc`.
 Its descendants stop on cleanup, including when the member daemon is killed.
 PIDs printed by commands are namespace-local. This is process-lifetime containment, not file,
 network, CPU, or memory isolation: commands retain the member account's file and
-network permissions, and Switchboard does not set per-session resource quotas.
+network permissions, and Switchshell does not set per-session resource quotas.
 
 Root member sessions use normal process-group and terminal cleanup. If a
 command deliberately detaches from its session, systemd still owns it until
@@ -331,7 +379,7 @@ connection per session.
 
 ### Latency and transfer tracing
 
-`switchboard trace <computer>` is the default performance workflow: a fixed
+`switchshell trace <computer>` is the default performance workflow: a fixed
 16, 64, 256 MiB size sweep, interleaved over three repeats (nine transfers).
 It runs the normal client and builds one HTML report, printing a compact summary
 and artifact paths without opening a browser. Choose `--mib LIST` sizes that give
@@ -343,7 +391,7 @@ is not an adequate scaling study. Sizes and rates use **MiB and MiB/s**, not meg
 `--out PATH` names the report. Each sweep run has its own size/repeat-named JSONL
 beside it; a single-session trace uses the report path with a `.jsonl` extension.
 Defaults go under a unique `target/trace/<run>/` directory
-(`SWITCHBOARD_TRACE_DIR` overrides the root). Existing artifacts are never
+(`SWITCHSHELL_TRACE_DIR` overrides the root). Existing artifacts are never
 overwritten. Versioned client/operator snapshots live in each trace's
 `<stem>.client.metrics.json` and `<stem>.operator.metrics.json` sidecars;
 a control probe writes `<stem>.probe.jsonl`. Complete raw data stays in these
@@ -359,17 +407,17 @@ generator from a temporary staging file, avoiding command-line size limits;
 the temporary script is removed on success or failure.
 
 ```sh
-switchboard trace linux-demo                           # default performance sweep
-switchboard trace linux-demo --mib 64,256,1024 --repeat 3 --out /tmp/sweep.html
-switchboard trace sweep linux-demo --direction up      # explicit sweep spelling
-switchboard trace linux-demo --source zero --probe     # sweep without remote disk
-switchboard trace connect linux-demo                   # one interactive session
-switchboard trace exec linux-demo -- cat /remote/file  # one command
-switchboard trace workload linux-demo --out /tmp/download.html  # one 16 MiB download
-switchboard trace workload linux-demo --direction up   # upload, remote count check
-switchboard trace workload linux-demo --direction both # upload and echo
-switchboard trace workload linux-demo --source paced --block 65536 --gap-ms 10
-switchboard trace --help
+switchshell trace linux-demo                           # default performance sweep
+switchshell trace linux-demo --mib 64,256,1024 --repeat 3 --out /tmp/sweep.html
+switchshell trace sweep linux-demo --direction up      # explicit sweep spelling
+switchshell trace linux-demo --source zero --probe     # sweep without remote disk
+switchshell trace connect linux-demo                   # one interactive session
+switchshell trace exec linux-demo -- cat /remote/file  # one command
+switchshell trace workload linux-demo --out /tmp/download.html  # one 16 MiB download
+switchshell trace workload linux-demo --direction up   # upload, remote count check
+switchshell trace workload linux-demo --direction both # upload and echo
+switchshell trace workload linux-demo --source paced --block 65536 --gap-ms 10
+switchshell trace --help
 ```
 
 The shorthand accepts sweep and workload options. Explicit `connect`, `exec`, and
@@ -451,7 +499,7 @@ Hardware/member capture and knob sweeps are outside this pipeline. Prior native
 verification was Linux-only, not a guarantee of native non-Linux recording support.
 
 For stage-level stall diagnosis, start the requesting node and Linux target with
-`SWITCHBOARD_SHELL_TIMINGS=1`. The daemons write one `switchboard_shell_timing`
+`SWITCHSHELL_SHELL_TIMINGS=1`. The daemons write one `switchshell_shell_timing`
 JSON record per session to stderr. Match records by session ID within the same
 local run. The requesting node reports dial and Ready timings, QUIC frame read
 and local socket write durations; the member reports contained launch timings,
@@ -482,7 +530,7 @@ not a pure network RTT. It does not generate conclusions.
 
 For a code/transport baseline, run the same workload against a member on the
 same host and label it with `--label loopback`; compare the traces directly.
-`SWITCHBOARD_TRACE=/path` still enables a raw trace on normal `connect`/`exec`.
+`SWITCHSHELL_TRACE=/path` still enables a raw trace on normal `connect`/`exec`.
 Raw tracing does not acquire an operator measurement lease. Trace commands use
 the existing private local-control socket for snapshots, not a new remote protocol.
 Report math is covered by `python3 -m unittest discover -s tools -p 'test_trace_report.py'`.
@@ -499,23 +547,23 @@ there is no resume, metadata preservation, directory protocol, or shell port for
 
 ## Matrix-only guest access
 
-`switchboard-matrix` is a separate binary using the same Iroh NAT traversal
-and relay transport. It does not load Switchboard state, enroll in the fleet,
+`switchshell-matrix` is a separate binary using the same Iroh NAT traversal
+and relay transport. It does not load Switchshell state, enroll in the fleet,
 or speak operator, shell, exec, or orchestration protocols. Its server
 forwards one byte stream to a locally configured private IPv4 address on
 TCP 443; the guest cannot supply a destination.
 
 ```sh
-cargo build --release -p switchboard --bin switchboard-matrix --locked
+cargo build --release -p switchshell --bin switchshell-matrix --locked
 ```
 
-On each guest device, run `switchboard-matrix identity guest.key` in a
+On each guest device, run `switchshell-matrix identity guest.key` in a
 private directory. Send only the printed public ID to the administrator,
 never `guest.key`. On the Matrix host, create a separate private state directory,
 put one guest public ID per line in `guests`, and run:
 
 ```sh
-switchboard-matrix serve server.key guests 192.168.8.216
+switchshell-matrix serve server.key guests 192.168.8.216
 ```
 
 Share the printed server ID and relay URL with guests over a trusted channel.
@@ -529,7 +577,7 @@ lines are allowed.
 On each guest device:
 
 ```sh
-switchboard-matrix connect guest.key SERVER_ID RELAY_URL 192.168.8.216
+switchshell-matrix connect guest.key SERVER_ID RELAY_URL 192.168.8.216
 ```
 
 The connector listens only on `127.0.0.1:8443` and only accepts HTTPS
@@ -576,7 +624,7 @@ Iroh attempts direct IP connectivity with relays as fallback:
   address discovery. `--relay URL` overrides bootstrap configuration.
 - **Isolated tests:** plain HTTP loopback relays are supported. HTTPS always uses
   normal certificate verification, including custom relays; self-signed certificates
-  are not implicitly trusted. Switchboard does not configure relay servers.
+  are not implicitly trusted. Switchshell does not configure relay servers.
 
 The dashboard defaults to `127.0.0.1:9091`. To expose it deliberately, add
 `"dashboard": {"bind": "192.168.1.10:9091"}` to that node's adjacent bootstrap and
@@ -613,7 +661,7 @@ to publish newer channels.
 
 ### Live observability
 
-Fleet cards include runtime task pressure and Switchboard Wire Vitals/session
+Fleet cards include runtime task pressure and Switchshell Wire Vitals/session
 summaries. Task rows are groups (the seven engine task kinds), not individual
 tasks. Group age and last activity are sampled observations. Engine metrics
 default to Basic counters; timing distributions require Detailed instrumentation.
@@ -658,3 +706,84 @@ grants no telemetry access. Authenticated source/lifetime checks reject foreign
 declarations before publication. Limits (32 collectors, 4 concurrent pulls, 256
 channels per stream, 10-second request/header waits) are not a comprehensive
 transport denial-of-service defense.
+
+## Live release procedure
+
+Deployment is a recorded sequence, not “copy whatever the LLM built.” There is
+not yet a repository-wide one-command deployer. For an existing Linux fleet:
+
+1. **Choose the tested source.** Commit and push first. A revision is the exact
+   Git commit ID, not a moving branch name. Build it in a separate clean worktree:
+
+   ```sh
+   rev=$(git rev-parse HEAD)
+   work=$(mktemp -d)
+   git worktree add --detach "$work" "$rev"
+   (cd "$work" && git submodule update --init && cargo switchshell-dist)
+   bin="$work/target/switchshell-dist/switchshell"
+   test "$("$bin" --version)" = "$rev"
+   ```
+
+   The distribution alias uses `--locked` to keep the committed dependency versions. The version check rejects
+   the wrong commit or a `-dirty` build. Build separately for other architectures;
+   the native build above must also match the destination's libc requirements.
+
+2. **Transfer and compare bytes.** Example: an existing member installed under
+   `$HOME/switchshell`. Stage beside its executable, without touching the running
+   file:
+
+   ```sh
+   switchshell exec laptop -- sh -c \
+     'cat > "$HOME/switchshell/switchshell.next"' < "$bin"
+   sha256sum "$bin"
+   switchshell exec laptop -- sh -c \
+     'sha256sum "$HOME/switchshell/switchshell.next"'
+   ```
+
+   Both 64-character hashes must match before activation: that proves the upload
+   has the same bytes as your built artifact. It does not establish trust in an
+   unknown artifact. Keep the revision, hashes and target identities together.
+
+3. **Keep a rollback, then activate.** Save the old executable; make the staged
+   one executable and rename it into place on the same filesystem. Preserve
+   `bootstrap.json`, `identity.key`, `access.json`, `peer-records.json`,
+   `names.json` and `telemetry-generation`. Upgrade and verify nodes one at a time.
+   The new daemon expects session framing that older nodes do not support. After
+   each restart, use the matching CLI build and recheck that node's grants and
+   peers. Never distribute a node's private state.
+
+4. **Restart through the existing supervisor.** On a Linux root member installed
+   with `sudo ./switchshell install-service`, restart `switchshell-remote-access.service`
+   with systemctl. For a systemd user member, use `systemctl --user restart
+   switchshell.service`; use the init script on SysV or procd. If restarting
+   through Switchshell, submit the restart outside its
+   process group or asynchronously: it will disconnect existing sessions.
+   An unprivileged system-service member may be granted only
+   `sudo /usr/bin/systemctl --no-block restart switchshell.service`, not general
+   sudo access. Unreachable or unauthorized targets stay pending, not silently
+   switched to SSH.
+
+5. **Check what is actually running.** On Linux, these inspect the member
+   daemon behind the new session, exercise byte transfer and check exit status:
+
+   ```sh
+   switchshell exec laptop -- sh -c '/proc/$PPID/exe --version'
+   printf 'release-check' | switchshell exec laptop -- cat
+   switchshell exec laptop -- sh -c 'exit 23'; echo "$?"
+   ```
+
+   Expect the chosen revision, exactly `release-check`, and status `23`. Confirm
+   the device key has not changed. On failure, restore the saved binary and
+   restart; record each host's result rather than declaring the fleet done.
+
+## Status and trust
+
+Early, actively developed software; APIs are still moving. Linux paths have
+native behavioral and fleet coverage. Wine checks are not native Windows
+qualification. [Test instructions](docs/TESTING.md) and the
+[coverage ledger](docs/specs/drafts/SWITCHSHELL_COMPONENT_FUZZ_LEDGER.md) distinguish
+observed behavior from plans.
+
+Keep dashboards on loopback. Being listed as a bootstrap seed is not device
+approval; grant capabilities deliberately. A compromised key that a node granted
+`shell` gives the attacker that node's access.

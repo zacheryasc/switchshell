@@ -342,7 +342,7 @@ mod tests {
         use std::os::unix::process::CommandExt;
 
         // Install process-wide handlers only in an isolated test subprocess.
-        const CASE: &str = "SWITCHBOARD_TEST_SFTP_CASE";
+        const CASE: &str = "SWITCHSHELL_TEST_SFTP_CASE";
         let cases = [
             ("exit 0", 0),
             ("exit 7", 7),

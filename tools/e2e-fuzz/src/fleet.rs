@@ -421,7 +421,7 @@ impl<'a> Fleet<'a> {
         evidence: &'a mut Evidence,
         serial: u32,
     ) -> Result<Self> {
-        let base = std::env::var_os("SWITCHBOARD_E2E_ROOT")
+        let base = std::env::var_os("SWITCHSHELL_E2E_ROOT")
             .ok_or_else(|| io_fail("supervisor", "private root not provided"))?;
         Self::new(inputs, specs, limits, evidence, Path::new(&base), serial)
     }
@@ -452,7 +452,7 @@ impl<'a> Fleet<'a> {
             .mode(0o700)
             .create(&root)
             .map_err(|e| io_fail("fixture", e))?;
-        let binary = root.join("switchboard");
+        let binary = root.join("switchshell");
         fs::copy(&inputs.binary, &binary).map_err(|e| io_fail("binary", e))?;
         fs::set_permissions(&binary, fs::Permissions::from_mode(0o700))
             .map_err(|e| io_fail("binary", e))?;
@@ -502,7 +502,7 @@ impl<'a> Fleet<'a> {
         for spec in specs {
             let home = fleet.root.join(spec.id.to_string());
             fs::create_dir(&home).map_err(|e| io_fail("home", e))?;
-            for part in ["data/switchboard", "runtime", "tmp", "config"] {
+            for part in ["data/switchshell", "runtime", "tmp", "config"] {
                 fs::DirBuilder::new()
                     .recursive(true)
                     .mode(0o700)
@@ -561,7 +561,7 @@ impl<'a> Fleet<'a> {
                 let caps = if *id == 0 {
                     serde_json::json!(["telemetry"])
                 } else if *other_id == 0 {
-                    serde_json::json!(["shell", "copy", "telemetry", "machine"])
+                    serde_json::json!(["shell", "copy", "telemetry"])
                 } else {
                     serde_json::json!(["telemetry"])
                 };
@@ -601,7 +601,7 @@ impl<'a> Fleet<'a> {
             .env("SHELL", "/bin/sh")
             .env("LANG", "C")
             .current_dir(home);
-        for key in ["SWITCHBOARD_E2E_ROOT", "SWITCHBOARD_E2E_NONCE"] {
+        for key in ["SWITCHSHELL_E2E_ROOT", "SWITCHSHELL_E2E_NONCE"] {
             if let Some(value) = std::env::var_os(key) {
                 command.env(key, value);
             }
@@ -1652,7 +1652,7 @@ impl Fleet<'_> {
     pub fn invalid_ipc(&mut self) -> Result<()> {
         let socket = self.nodes[&0]
             .home
-            .join("data/switchboard/control/terminal.sock");
+            .join("data/switchshell/control/terminal.sock");
         let mut attacks = invalid_frames();
         // Valid Open, then a second Open: invalid input state after real admission.
         let open = wire_frame(0, self.nodes[&1].public.as_bytes());

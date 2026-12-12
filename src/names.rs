@@ -69,18 +69,6 @@ impl NameBindings {
             .collect()
     }
 
-    /// Snapshot persisted bindings, including offline identities. Discovery labels
-    /// are not included and cannot change these keys.
-    #[cfg(all(not(test), feature = "machine"))]
-    pub fn pinned(&self) -> Vec<(String, PublicKey)> {
-        self.document
-            .lock()
-            .names
-            .iter()
-            .map(|(name, &peer)| (name.clone(), peer))
-            .collect()
-    }
-
     /// Called on engine-owned blocking work, never on an actor or async worker.
     pub fn remember(&self, name: String, peer: PublicKey) -> Result<PublicKey> {
         validate_name(&name)?;
@@ -174,7 +162,7 @@ mod tests {
     impl Fixture {
         fn new() -> Self {
             let path = std::env::temp_dir().join(format!(
-                "switchboard-names-{}",
+                "switchshell-names-{}",
                 SecretKey::generate().public(),
             ));
             fs::create_dir(&path).unwrap();

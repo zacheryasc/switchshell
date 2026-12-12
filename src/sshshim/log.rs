@@ -248,8 +248,8 @@ mod tests {
         );
         assert_eq!(redact("setenv FOO=bar"), "setenv [redacted]");
         assert_eq!(
-            redact("using SWITCHBOARD_SSH_KEY=/tmp/session.key"),
-            "using SWITCHBOARD_SSH_KEY=[redacted]"
+            redact("using SWITCHSHELL_SSH_KEY=/tmp/session.key"),
+            "using SWITCHSHELL_SSH_KEY=[redacted]"
         );
         assert_eq!(
             redact("token: abc123, mode=quick"),

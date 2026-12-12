@@ -98,7 +98,7 @@ pub(crate) fn leaked_key(value: &Value) -> Option<&'static str> {
 pub(crate) fn reject(value: &Value) -> bool {
     match leaked_key(value) {
         Some(key) => {
-            eprintln!("Switchboard telemetry: withheld payload with local authority field {key:?}");
+            eprintln!("Switchshell telemetry: withheld payload with local authority field {key:?}");
             true
         }
         None => false,

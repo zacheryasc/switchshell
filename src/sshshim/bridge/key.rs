@@ -133,7 +133,7 @@ pub fn ensure_host_key(state: &Path) -> Result<HostKey, KeyError> {
             let keypair = Keypair::generate();
             let public: [u8; 32] = keypair.node_id().0;
             let encoded =
-                encode_private_key(&keypair.secret_bytes(), &public, "switchboard-bridge-host");
+                encode_private_key(&keypair.secret_bytes(), &public, "switchshell-bridge-host");
             let armored = armor_private_key(&encoded);
             match publish_new(&directory, &path, armored.as_bytes()) {
                 Ok(()) => public,
@@ -196,7 +196,7 @@ pub fn create_session_key(state: &Path) -> Result<SessionKey, KeyError> {
         let encoded = encode_private_key(
             &keypair.secret_bytes(),
             &public,
-            "switchboard-bridge-session",
+            "switchshell-bridge-session",
         );
         let armored = armor_private_key(&encoded);
         match write_new_private(&path, armored.as_bytes()) {
@@ -230,7 +230,7 @@ fn public_path(private: &Path) -> PathBuf {
 }
 
 /// Recover the raw Ed25519 public half from a session key file. This lets the
-/// proxy derive the Hello key from `SWITCHBOARD_BRIDGE_KEY` without a side file.
+/// proxy derive the Hello key from `SWITCHSHELL_BRIDGE_KEY` without a side file.
 pub fn session_public(path: &Path) -> Result<[u8; 32], KeyError> {
     let metadata = fs::metadata(path)?;
     if metadata.len() > MAX_KEY_FILE {

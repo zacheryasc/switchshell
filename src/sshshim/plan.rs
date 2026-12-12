@@ -161,7 +161,7 @@ fn data_home() -> Option<PathBuf> {
 
 fn names_paths() -> Vec<PathBuf> {
     if let Some(path) =
-        std::env::var_os("SWITCHBOARD_SSH_NAMES_FILE").filter(|path| !path.is_empty())
+        std::env::var_os("SWITCHSHELL_SSH_NAMES_FILE").filter(|path| !path.is_empty())
     {
         return vec![PathBuf::from(path)];
     }
@@ -170,11 +170,11 @@ fn names_paths() -> Vec<PathBuf> {
     };
     // The operator's state is authoritative. Only when it has never been
     // created do we consult the daemon's default state for pinned aliases.
-    let operator = data.join("switchboard-operator").join("names.json");
+    let operator = data.join("switchshell-operator").join("names.json");
     if operator.exists() {
         vec![operator]
     } else {
-        vec![data.join("switchboard").join("names.json")]
+        vec![data.join("switchshell").join("names.json")]
     }
 }
 
@@ -305,11 +305,11 @@ impl Probes for RealProbes {
     }
 
     fn strict(&self) -> bool {
-        env_truthy("SWITCHBOARD_SSH_STRICT")
+        env_truthy("SWITCHSHELL_SSH_STRICT")
     }
 
     fn no_direct(&self) -> bool {
-        env_truthy("SWITCHBOARD_SSH_NO_DIRECT")
+        env_truthy("SWITCHSHELL_SSH_NO_DIRECT")
     }
 }
 
@@ -502,7 +502,7 @@ fn daemon_running() -> bool {
     use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
     use windows_sys::Win32::Storage::FileSystem::{FindFirstFileW, WIN32_FIND_DATAW};
 
-    let mut pattern: Vec<u16> = std::ffi::OsStr::new(r"\\.\pipe\switchboard-*")
+    let mut pattern: Vec<u16> = std::ffi::OsStr::new(r"\\.\pipe\switchshell-*")
         .encode_wide()
         .collect();
     pattern.push(0);
@@ -524,13 +524,13 @@ fn daemon_running() -> bool {
 
 fn control_socket_path() -> Option<PathBuf> {
     if let Some(path) =
-        std::env::var_os("SWITCHBOARD_SSH_CONTROL_SOCKET").filter(|path| !path.is_empty())
+        std::env::var_os("SWITCHSHELL_SSH_CONTROL_SOCKET").filter(|path| !path.is_empty())
     {
         return Some(PathBuf::from(path));
     }
     Some(
         data_home()?
-            .join("switchboard")
+            .join("switchshell")
             .join("control")
             .join("terminal.sock"),
     )
@@ -1570,7 +1570,7 @@ mod tests {
     fn recursion_and_local_only_are_final() {
         let parsed = parsed_ssh("laptop");
         let mut proxy_host = host_for("laptop");
-        proxy_host.proxy_command = Some("switchboard proxy --target node".to_owned());
+        proxy_host.proxy_command = Some("switchshell proxy --target node".to_owned());
         let probes = FakeProbes::new(true, BridgeStatus::Disabled);
         let error = decide_with(&parsed, &proxy_host, None, &required(&[]), &probes)
             .err()
@@ -1772,7 +1772,7 @@ mod tests {
         assert_eq!(decision.reason, "explicit-transport");
         assert_eq!(probes.bridge_calls.get(), 0);
 
-        parsed.transfer.as_mut().unwrap().server_program = Some("switchboard".to_owned());
+        parsed.transfer.as_mut().unwrap().server_program = Some("switchshell".to_owned());
         let error = decide_with(
             &parsed,
             &host_for("laptop"),

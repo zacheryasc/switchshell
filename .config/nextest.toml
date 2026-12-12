@@ -1,0 +1,37 @@
+# Workspace-wide test-runner configuration for cargo-nextest.
+#
+# The suite mixes deadline-sensitive process and network tests (real children,
+# real QUIC engines) with compute-heavy property tests. Bound concurrency to
+# avoid scheduling delays on loaded hosts.
+# Bounded threads plus a 180s per-test termination deadline trade wall time for
+# determinism without leaving true hangs running indefinitely.
+[profile.default]
+test-threads = 4
+slow-timeout = { period = "180s", terminate-after = 1 }
+
+[[profile.default.overrides]]
+filter = 'package(switchshell) & test(=production_fleet_and_seeded_chaos)'
+# The shared regression plan owns a 900s campaign deadline, including the seeded
+# fresh-case tail. Let bounded cleanup run before the test runner's final safety
+# deadline; broad suite timeouts stay unchanged.
+slow-timeout = { period = "960s", terminate-after = 1 }
+
+[[profile.default.overrides]]
+filter = 'package(switchshell) & test(=production_session_containment)'
+# This test starts a private multi-daemon fleet. Running a second fleet
+# alongside it consumes the same host resources as the operations it times.
+threads-required = "num-test-threads"
+
+# Run with SWITCHSHELL_FLEET_PROFILE=generated SWITCHSHELL_FLEET_STEPS=1
+# SWITCHSHELL_FLEET_SECONDS=90; this profile only controls the runner watchdog.
+[profile.sanity]
+# Keep the bounded execution policy explicit: `inherits` requires nextest
+# 0.9.115, and older versions silently ignore it (dropping the thread bound).
+test-threads = 4
+slow-timeout = { period = "180s", terminate-after = 1 }
+
+[[profile.sanity.overrides]]
+filter = 'package(switchshell) & test(=production_fleet_and_seeded_chaos)'
+# Sanity runs one generated case on a 90s campaign budget. Leave time for
+# bounded cleanup and the final accounting before the runner kills the test.
+slow-timeout = { period = "120s", terminate-after = 1 }

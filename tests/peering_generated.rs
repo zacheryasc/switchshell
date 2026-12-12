@@ -2,13 +2,13 @@
 
 use std::path::Path;
 
-use switchboard_peering_support::support;
+use switchshell_peering_support::support;
 
 #[test]
 fn peering_generated_corpus_replays() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     support::run_cases(root).unwrap_or_else(|error| panic!("{error}"));
-    let Some(path) = std::env::var_os("SWITCHBOARD_PEERING_CORPUS") else {
+    let Some(path) = std::env::var_os("SWITCHSHELL_PEERING_CORPUS") else {
         eprintln!("peering generated corpus not requested");
         return;
     };

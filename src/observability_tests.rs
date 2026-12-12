@@ -642,7 +642,7 @@ fn passive_tick_never_dials_an_empty_fleet() {
 fn auxiliary_probe_requires_telemetry_not_admission_alone() {
     let node = iroh::SecretKey::from_bytes(&[7; 32]).public();
     let peer = iroh::SecretKey::from_bytes(&[9; 32]).public();
-    let access = switchboard::access::Access::in_memory(node, [(peer, BTreeSet::new())]);
+    let access = switchshell::access::Access::in_memory(node, [(peer, BTreeSet::new())]);
     assert!(!super::auxiliary_allowed(&access, &peer));
     access
         .grant(peer, Some(BTreeSet::from([Capability::Telemetry])), None)

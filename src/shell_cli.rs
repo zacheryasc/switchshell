@@ -38,7 +38,7 @@ pub(crate) struct ProbeConfig {
 #[cfg(not(test))]
 const CLIENT_BUILD: &str = build_info::VERSION;
 #[cfg(test)]
-const CLIENT_BUILD: &str = "switchboard-test-build";
+const CLIENT_BUILD: &str = "switchshell-test-build";
 
 #[cfg(not(test))]
 pub(crate) fn client_build() -> &'static str {
@@ -362,7 +362,7 @@ pub async fn run(
     let path = trace.path.or_else(|| {
         trace
             .env
-            .then(|| std::env::var_os("SWITCHBOARD_TRACE").map(std::path::PathBuf::from))
+            .then(|| std::env::var_os("SWITCHSHELL_TRACE").map(std::path::PathBuf::from))
             .flatten()
     });
     if let Some(path) = path.filter(|path| !path.as_os_str().is_empty()) {
@@ -455,7 +455,7 @@ pub async fn run(
         }
         (Err(error), _) => Err(error),
         (Ok(status), Err(error)) if status != 0 => {
-            eprintln!("switchboard: flushing output after exit {status}: {error:#}");
+            eprintln!("switchshell: flushing output after exit {status}: {error:#}");
             Ok(status)
         }
         (Ok(_), Err(error)) => Err(error),

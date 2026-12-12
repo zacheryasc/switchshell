@@ -84,7 +84,7 @@ pub(crate) enum Command {
 
 impl Command {
     pub(crate) fn parse(mut args: impl Iterator<Item = String>) -> Result<Self> {
-        const USAGE: &str = "usage: switchboard cp [--] SOURCE DEST (one COMPUTER:PATH operand)";
+        const USAGE: &str = "usage: switchshell cp [--] SOURCE DEST (one COMPUTER:PATH operand)";
         let first = args.next().context(USAGE)?;
         let source = if first == "--" {
             args.next().context(USAGE)?
@@ -348,7 +348,7 @@ async fn response(reader: &mut (impl AsyncRead + Unpin)) -> Result<Frame> {
                 "unknown shell frame 27" | "unknown shell frame 28"
             ) =>
         {
-            bail!("member does not support file copy; upgrade its Switchboard daemon")
+            bail!("member does not support file copy; upgrade its Switchshell daemon")
         }
         Some(Frame::Error(error)) => bail!("{error}"),
         Some(frame) => Ok(frame),

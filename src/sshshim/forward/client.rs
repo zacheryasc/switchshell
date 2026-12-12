@@ -908,7 +908,7 @@ pub async fn run_plan(plan: &Plan) -> Result<i32> {
     let path = mux::default_path()?;
     #[cfg(test)]
     let path = std::env::temp_dir().join(format!(
-        "switchboard-forward-run-{}.sock",
+        "switchshell-forward-run-{}.sock",
         std::process::id()
     ));
     run_at(plan, &path).await
@@ -962,7 +962,7 @@ mod tests {
     fn private_dir(tag: &str) -> (std::path::PathBuf, std::path::PathBuf) {
         use std::os::unix::fs::PermissionsExt as _;
         let directory =
-            std::env::temp_dir().join(format!("switchboard-forward-{tag}-{}", std::process::id()));
+            std::env::temp_dir().join(format!("switchshell-forward-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&directory);
         std::fs::create_dir(&directory).unwrap();
         std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o700)).unwrap();

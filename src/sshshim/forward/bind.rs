@@ -314,7 +314,7 @@ mod tests {
     #[test]
     fn unix_listener_is_removed_on_drop() {
         let directory =
-            std::env::temp_dir().join(format!("switchboard-forward-bind-{}", std::process::id()));
+            std::env::temp_dir().join(format!("switchshell-forward-bind-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&directory);
         std::fs::create_dir(&directory).unwrap();
         let path = directory.join("listener.sock");

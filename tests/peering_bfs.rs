@@ -6,7 +6,7 @@ mod bfs;
 
 use std::path::PathBuf;
 
-use switchboard_peering_support::table;
+use switchshell_peering_support::table;
 
 #[test]
 fn bfs_transitions_replay_with_exact_state() {

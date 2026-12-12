@@ -36,8 +36,8 @@ use crate::protocol::{
     Family, Frame, MAX_DATA, SessionKind, SessionReader, ShellWire, read_frame, read_frame_reusing,
     session_reader, write_frame, write_wire,
 };
-use switchboard::access::{Access, Capability};
-use switchboard::authority::{self, Authority, StreamLease};
+use switchshell::access::{Access, Capability};
+use switchshell::authority::{self, Authority, StreamLease};
 
 #[cfg(not(test))]
 use timing::{Role, StartupSpan, Timings, selected_path};
@@ -1761,11 +1761,11 @@ mod tests {
     use swactor::runtime::Runtime;
     use swactor::runtime::RuntimeParts;
     use swactor_engine::{Engine, TokioBackend, TokioConfig};
-    use switchboard::access::Capability;
-    use switchboard::authority_trace::AuthorityEvent;
+    use switchshell::access::Capability;
+    use switchshell::authority_trace::AuthorityEvent;
     use tokio::io::AsyncWriteExt;
 
-    const CHILD: &str = "SWITCHBOARD_SHELL_TEST_CHILD";
+    const CHILD: &str = "SWITCHSHELL_SHELL_TEST_CHILD";
     const CALLER: [u8; 32] = [7; 32];
 
     fn caller() -> iroh::PublicKey {

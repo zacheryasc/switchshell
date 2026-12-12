@@ -52,7 +52,7 @@ fn build() -> &'static str {
     }
     #[cfg(test)]
     {
-        "switchboard-test-build"
+        "switchshell-test-build"
     }
 }
 

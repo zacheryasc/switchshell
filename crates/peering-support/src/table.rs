@@ -8,7 +8,7 @@
 use std::fs;
 use std::path::Path;
 
-use switchboard::authority_core::{Conn, Event, Lifecycle, Session, Stream};
+use switchshell::authority_core::{Conn, Event, Lifecycle, Session, Stream};
 
 fn bool_from(text: &str) -> Result<bool, String> {
     match text {

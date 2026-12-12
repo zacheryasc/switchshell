@@ -1,4 +1,4 @@
-//! Switchboard local behavioral programs (spec §14).
+//! Switchshell local behavioral programs (spec §14).
 //!
 //! Six crate-local languages execute the real component: `frames` (wire
 //! interpretation), `names` (durable pins, identity, bootstrap, telemetry
@@ -9,13 +9,13 @@
 //! test on a corrupted copy of a real history.
 //!
 //! Controls:
-//! - `SWITCHBOARD_COMPONENT_FUZZ_SEED` (u64)
-//! - `SWITCHBOARD_COMPONENT_FUZZ_CASES` (additional programs per non-copy language, maximum 16)
-//! - `SWITCHBOARD_COPY_FUZZ_CASES` (additional copy programs, default and maximum 16)
-//! - `SWITCHBOARD_COMPONENT_FUZZ_REPLAY` (one saved case)
-//! - `SWITCHBOARD_COMPONENT_FUZZ_CORPUS_DIR` (fresh run directory)
-//! - `SWITCHBOARD_COMPONENT_FUZZ_ARTIFACT_DIR` (failure directory root)
-//! - `SWITCHBOARD_COMPONENT_FUZZ_REQUIRE_SUPPORTED` (0/1; require every selected
+//! - `SWITCHSHELL_COMPONENT_FUZZ_SEED` (u64)
+//! - `SWITCHSHELL_COMPONENT_FUZZ_CASES` (additional programs per non-copy language, maximum 16)
+//! - `SWITCHSHELL_COPY_FUZZ_CASES` (additional copy programs, default and maximum 16)
+//! - `SWITCHSHELL_COMPONENT_FUZZ_REPLAY` (one saved case)
+//! - `SWITCHSHELL_COMPONENT_FUZZ_CORPUS_DIR` (fresh run directory)
+//! - `SWITCHSHELL_COMPONENT_FUZZ_ARTIFACT_DIR` (failure directory root)
+//! - `SWITCHSHELL_COMPONENT_FUZZ_REQUIRE_SUPPORTED` (0/1; require every selected
 //!   program's coverage to complete, rather than allow optional unsupported lanes)
 //!
 //! E2E authorization, TOFU name resolution, autonomous recovery and production
@@ -334,21 +334,21 @@ fn load_case(path: &Path) -> SavedCase {
         bytes.len() as u64 <= MAX_CASE_BYTES,
         "replay case exceeds {MAX_CASE_BYTES} bytes"
     );
-    let case: SavedCase = serde_json::from_slice(&bytes).expect("decode switchboard replay case");
-    case.validate().expect("validate switchboard replay case");
+    let case: SavedCase = serde_json::from_slice(&bytes).expect("decode switchshell replay case");
+    case.validate().expect("validate switchshell replay case");
     case
 }
 
 fn failed_case(case: &SavedCase, failure: &Failure) -> ! {
-    let root = std::env::var_os("SWITCHBOARD_COMPONENT_FUZZ_ARTIFACT_DIR")
+    let root = std::env::var_os("SWITCHSHELL_COMPONENT_FUZZ_ARTIFACT_DIR")
         .map(PathBuf::from)
-        .unwrap_or_else(|| std::env::temp_dir().join("switchboard-component-fuzz-failures"));
-    let directory = support::run_directory(root, "switchboard-component");
+        .unwrap_or_else(|| std::env::temp_dir().join("switchshell-component-fuzz-failures"));
+    let directory = support::run_directory(root, "switchshell-component");
     support::save(&directory.join("original.json"), case)
         .expect("persist original failing program");
     support::save(&directory.join("failure.json"), failure).expect("persist failure evidence");
     eprintln!(
-        "switchboard component fuzz violation={} seed={} evidence={}",
+        "switchshell component fuzz violation={} seed={} evidence={}",
         failure.invariant,
         case.seed,
         directory.display()
@@ -368,7 +368,7 @@ fn failed_case(case: &SavedCase, failure: &Failure) -> ! {
         .expect("persist non-reproducing reduction evidence"),
     }
     panic!(
-        "{}: {}; replay with SWITCHBOARD_COMPONENT_FUZZ_REPLAY={}",
+        "{}: {}; replay with SWITCHSHELL_COMPONENT_FUZZ_REPLAY={}",
         failure.invariant,
         failure.detail,
         directory.join("original.json").display()
@@ -549,23 +549,23 @@ fn store_persistence_language() {
 #[test]
 fn programs() {
     support::install_mint(|engine| engine.task_spawner());
-    let seed = number("SWITCHBOARD_COMPONENT_FUZZ_SEED", 0x1465_2026, u64::MAX);
-    let additional = number("SWITCHBOARD_COMPONENT_FUZZ_CASES", 1, MAX_ADDITIONAL_CASES);
+    let seed = number("SWITCHSHELL_COMPONENT_FUZZ_SEED", 0x1465_2026, u64::MAX);
+    let additional = number("SWITCHSHELL_COMPONENT_FUZZ_CASES", 1, MAX_ADDITIONAL_CASES);
     let copy_additional = number(
-        "SWITCHBOARD_COPY_FUZZ_CASES",
+        "SWITCHSHELL_COPY_FUZZ_CASES",
         MAX_ADDITIONAL_CASES,
         MAX_ADDITIONAL_CASES,
     );
     assert!(
         copy_additional > 0,
-        "SWITCHBOARD_COPY_FUZZ_CASES must be positive"
+        "SWITCHSHELL_COPY_FUZZ_CASES must be positive"
     );
     assert!(
         additional > 0,
-        "SWITCHBOARD_COMPONENT_FUZZ_CASES must be positive"
+        "SWITCHSHELL_COMPONENT_FUZZ_CASES must be positive"
     );
-    let replay = std::env::var_os("SWITCHBOARD_COMPONENT_FUZZ_REPLAY");
-    let require_supported = number("SWITCHBOARD_COMPONENT_FUZZ_REQUIRE_SUPPORTED", 0, 1) == 1;
+    let replay = std::env::var_os("SWITCHSHELL_COMPONENT_FUZZ_REPLAY");
+    let require_supported = number("SWITCHSHELL_COMPONENT_FUZZ_REQUIRE_SUPPORTED", 0, 1) == 1;
     let cases = if let Some(path) = &replay {
         vec![load_case(Path::new(path))]
     } else {
@@ -575,10 +575,10 @@ fn programs() {
         !cases.is_empty(),
         "campaign must contain behavioral programs"
     );
-    let corpus = std::env::var_os("SWITCHBOARD_COMPONENT_FUZZ_CORPUS_DIR")
-        .map(|path| support::run_directory(PathBuf::from(path), "switchboard-component"));
+    let corpus = std::env::var_os("SWITCHSHELL_COMPONENT_FUZZ_CORPUS_DIR")
+        .map(|path| support::run_directory(PathBuf::from(path), "switchshell-component"));
     if let Some(directory) = &corpus {
-        eprintln!("switchboard component fuzz corpus={}", directory.display());
+        eprintln!("switchshell component fuzz corpus={}", directory.display());
     }
     let mut counts = CampaignCounts::default();
     let mut copy_counts = CampaignCounts::default();
@@ -613,7 +613,7 @@ fn programs() {
                     .expect("save unsupported capability evidence");
                 }
                 eprintln!(
-                    "switchboard component unsupported: {} ({})",
+                    "switchshell component unsupported: {} ({})",
                     failure.detail, case.seed
                 );
             }
@@ -626,7 +626,7 @@ fn programs() {
         (additional, copy_additional)
     };
     eprintln!(
-        "switchboard component fuzz attempted={}, completed={}, unsupported={}; copy attempted={}, completed={}, unsupported={} ({generated_per_non_copy_language} generated per non-copy language, {generated_copy} generated copy); seed={seed}",
+        "switchshell component fuzz attempted={}, completed={}, unsupported={}; copy attempted={}, completed={}, unsupported={} ({generated_per_non_copy_language} generated per non-copy language, {generated_copy} generated copy); seed={seed}",
         counts.attempted,
         counts.completed,
         counts.unsupported,

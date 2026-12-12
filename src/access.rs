@@ -29,7 +29,6 @@ pub enum Capability {
     Shell,
     Copy,
     Telemetry,
-    Machine,
 }
 
 impl Capability {
@@ -52,10 +51,7 @@ impl std::str::FromStr for Capability {
             "shell" => Ok(Self::Shell),
             "copy" => Ok(Self::Copy),
             "telemetry" => Ok(Self::Telemetry),
-            "machine" => Ok(Self::Machine),
-            other => {
-                bail!("unknown capability {other:?}; expected shell, copy, telemetry, or machine")
-            }
+            other => bail!("unknown capability {other:?}; expected shell, copy, or telemetry"),
         }
     }
 }
@@ -71,11 +67,20 @@ pub struct Grant {
 
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct Document {
+struct Document<G = Grant> {
     version: u32,
     node: PublicKey,
-    peers: BTreeMap<PublicKey, Grant>,
+    peers: BTreeMap<PublicKey, G>,
     blocked: BTreeSet<PublicKey>,
+}
+
+// Only the persisted ACL accepts retired capabilities, never admin requests.
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StoredGrant {
+    label: Option<String>,
+    #[serde(default)]
+    caps: Vec<String>,
 }
 
 /// Immutable ACL snapshot. Clone only when a mutation is committed.
@@ -203,7 +208,7 @@ impl Access {
         let path = state.join("access.json");
         let document = match fs::read(&path) {
             Ok(bytes) => Some(
-                serde_json::from_slice::<Document>(&bytes)
+                serde_json::from_slice::<Document<StoredGrant>>(&bytes)
                     .with_context(|| format!("parse ACL {}", path.display()))?,
             ),
             Err(error) if error.kind() == ErrorKind::NotFound => None,
@@ -345,7 +350,7 @@ impl Access {
     fn state_from_document(
         node: PublicKey,
         seeds: BTreeSet<PublicKey>,
-        document: Option<Document>,
+        document: Option<Document<StoredGrant>>,
     ) -> Result<State> {
         ensure!(
             seeds.len() <= MAX_SEEDS,
@@ -367,10 +372,6 @@ impl Access {
                 document.blocked.len() <= MAX_BLOCKED,
                 "ACL blocks more than {MAX_BLOCKED} keys"
             );
-            for (key, grant) in &document.peers {
-                ensure!(*key != node, "a node cannot grant itself access");
-                validate_label(grant.label.as_deref())?;
-            }
             ensure!(
                 !document.blocked.contains(&node),
                 "an ACL cannot block its own node"
@@ -381,7 +382,21 @@ impl Access {
                     "key {key} is both admitted and blocked"
                 );
             }
-            current.grants = document.peers;
+            for (key, StoredGrant { label, caps }) in document.peers {
+                ensure!(key != node, "a node cannot grant itself access");
+                validate_label(label.as_deref())?;
+                // An explicitly empty grant admits a peer to the transport.
+                // Never convert a retired-only grant into that authority.
+                if !caps.is_empty() && caps.iter().all(|cap| cap == "machine") {
+                    continue;
+                }
+                let caps = caps
+                    .into_iter()
+                    .filter(|cap| cap != "machine")
+                    .map(|cap| cap.parse())
+                    .collect::<Result<_>>()?;
+                current.grants.insert(key, Grant { label, caps });
+            }
             current.blocked = document.blocked;
         }
         Ok(current)
@@ -680,7 +695,7 @@ fn validate_label(label: Option<&str>) -> Result<()> {
 #[cfg(feature = "fuzz")]
 #[doc(hidden)]
 pub fn fuzz_document(bytes: &[u8]) -> Result<()> {
-    let document: Document = serde_json::from_slice(bytes)?;
+    let document: Document<StoredGrant> = serde_json::from_slice(bytes)?;
     let foreign = iroh::SecretKey::from_bytes(&[0x42; 32]).public();
     let _ = Access::state_from_document(foreign, BTreeSet::new(), Some(document.clone()));
     let state = Access::state_from_document(document.node, BTreeSet::new(), Some(document))?;
@@ -691,7 +706,7 @@ pub fn fuzz_document(bytes: &[u8]) -> Result<()> {
         blocked: state.blocked.clone(),
     };
     let encoded = serde_json::to_vec(&canonical)?;
-    let decoded: Document = serde_json::from_slice(&encoded)?;
+    let decoded: Document<StoredGrant> = serde_json::from_slice(&encoded)?;
     let _ = Access::state_from_document(canonical.node, BTreeSet::new(), Some(decoded))?;
     Ok(())
 }
@@ -755,7 +770,7 @@ mod tests {
     impl Fixture {
         fn new() -> Self {
             let path = std::env::temp_dir().join(format!(
-                "switchboard-access-{}",
+                "switchshell-access-{}",
                 SecretKey::generate().public()
             ));
             fs::create_dir(&path).unwrap();
@@ -865,18 +880,37 @@ mod tests {
     }
 
     #[test]
+    fn legacy_machine_grants_cannot_admit_peers_or_mask_active_capabilities() {
+        let state = Fixture::new();
+        let node = key();
+        let retired = key();
+        let mixed = key();
+        let acl = serde_json::json!({
+            "version": 1, "node": node, "blocked": [],
+            "peers": {
+                (retired.to_string()): { "caps": ["machine"] },
+                (mixed.to_string()): { "caps": ["machine", "copy"], "label": "backup" }
+            }
+        });
+        fs::write(state.0.join("access.json"), acl.to_string()).unwrap();
+        let access = Access::load(&state.0, node, BTreeSet::new()).unwrap();
+        let snapshot = access.snapshot();
+        assert!(!snapshot.authorized_for(&retired, None));
+        assert_eq!(snapshot.admitted(), vec![mixed]);
+        assert_eq!(snapshot.label(&mixed), Some("backup"));
+        assert_eq!(snapshot.caps_owned(&mixed), BTreeSet::from([Capability::Copy]));
+        assert!(Capability::parse_list("shell,machine").is_err());
+        assert!(serde_json::from_str::<Capability>(r#""machine""#).is_err());
+    }
+
+    #[test]
     fn default_is_deny_and_capabilities_are_exact() {
         let state = Fixture::new();
         let node = key();
         let peer = key();
         let access = Access::load(&state.0, node, BTreeSet::new()).unwrap();
         assert!(!access.is_admitted(&peer));
-        for cap in [
-            Capability::Shell,
-            Capability::Copy,
-            Capability::Telemetry,
-            Capability::Machine,
-        ] {
+        for cap in [Capability::Shell, Capability::Copy, Capability::Telemetry] {
             assert!(!access.allows(&peer, cap));
         }
         access
@@ -890,7 +924,6 @@ mod tests {
         assert!(access.allows(&peer, Capability::Copy));
         assert!(!access.allows(&peer, Capability::Shell));
         assert!(!access.allows(&peer, Capability::Telemetry));
-        assert!(!access.allows(&peer, Capability::Machine));
         access.grant(peer, Some(BTreeSet::new()), None).unwrap();
         assert!(access.is_admitted(&peer));
         assert!(!access.allows(&peer, Capability::Copy));
@@ -1187,10 +1220,10 @@ mod tests {
 
     #[test]
     fn commit_crash_child() {
-        let Ok(directory) = std::env::var("SWITCHBOARD_ACL_CRASH_DIR") else {
+        let Ok(directory) = std::env::var("SWITCHSHELL_ACL_CRASH_DIR") else {
             return;
         };
-        let point = match std::env::var("SWITCHBOARD_ACL_CRASH_POINT").as_deref() {
+        let point = match std::env::var("SWITCHSHELL_ACL_CRASH_POINT").as_deref() {
             Ok("before-rename") => CommitFailPoint::CrashBeforeRename,
             Ok("after-rename") => CommitFailPoint::CrashAfterRename,
             other => panic!("invalid child failpoint {other:?}"),
@@ -1222,8 +1255,8 @@ mod tests {
                 "--nocapture",
                 "--test-threads=1",
             ])
-            .env("SWITCHBOARD_ACL_CRASH_DIR", &state.0)
-            .env("SWITCHBOARD_ACL_CRASH_POINT", "before-rename");
+            .env("SWITCHSHELL_ACL_CRASH_DIR", &state.0)
+            .env("SWITCHSHELL_ACL_CRASH_POINT", "before-rename");
         let status = swactor_process::command_status(&mut command).unwrap();
         assert!(!status.success(), "child survived the injected power loss");
         assert!(
@@ -1262,8 +1295,8 @@ mod tests {
                 "--nocapture",
                 "--test-threads=1",
             ])
-            .env("SWITCHBOARD_ACL_CRASH_DIR", &state.0)
-            .env("SWITCHBOARD_ACL_CRASH_POINT", "after-rename");
+            .env("SWITCHSHELL_ACL_CRASH_DIR", &state.0)
+            .env("SWITCHSHELL_ACL_CRASH_POINT", "after-rename");
         let status = swactor_process::command_status(&mut command).unwrap();
         assert!(!status.success(), "child survived the injected power loss");
         let loaded = Access::load(&state.0, node, BTreeSet::new()).unwrap();

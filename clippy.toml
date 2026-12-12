@@ -1,0 +1,3 @@
+# Actor control-flow policy is enforced by the repository rustc workspace
+# wrapper configured in `.cargo/config.toml`. Clippy is intentionally not a
+# second architecture-policy mechanism.

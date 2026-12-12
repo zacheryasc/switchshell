@@ -16,11 +16,11 @@ use std::sync::Arc;
 
 use distribution::peer_record::PeerRecordStore;
 use iroh::PublicKey;
-use switchboard::access::{Access, Capability};
-use switchboard::authority::Authority;
-use switchboard::authority_trace::AuthorityEvent;
-use switchboard::names::NameBindings;
-use switchboard_peering_support::support;
+use switchshell::access::{Access, Capability};
+use switchshell::authority::Authority;
+use switchshell::authority_trace::AuthorityEvent;
+use switchshell::names::NameBindings;
+use switchshell_peering_support::support;
 
 fn caps(items: &[Capability]) -> BTreeSet<Capability> {
     items.iter().copied().collect()
@@ -41,7 +41,6 @@ fn cap_name(cap: Capability) -> &'static str {
         Capability::Shell => "shell",
         Capability::Copy => "copy",
         Capability::Telemetry => "telemetry",
-        Capability::Machine => "machine",
     }
 }
 

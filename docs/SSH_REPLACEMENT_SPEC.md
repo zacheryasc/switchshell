@@ -1,14 +1,14 @@
-# Switchboard as `ssh`, `scp`, and `sftp`
+# Switchshell as `ssh`, `scp`, and `sftp`
 
 Status: approved for implementation. Shape agreed 2026-12-11.
 
-Related: [`SWITCHBOARD_SPEC.md`](SWITCHBOARD_SPEC.md),
+Related: [`SWITCHSHELL_SPEC.md`](SWITCHSHELL_SPEC.md),
 [`DISTRIBUTED_PEERING_SPEC.md`](DISTRIBUTED_PEERING_SPEC.md),
-[`SWACTOR_SSH_DOCKER_TEST.md`](../../docs/specs/drafts/SWACTOR_SSH_DOCKER_TEST.md).
+[original SSH Docker test design](specs/drafts/SWACTOR_SSH_DOCKER_TEST.md).
 
 ## 1. Product shape
 
-Switchboard ships the executable invoked as `ssh`, `scp`, or `sftp`. One
+Switchshell ships the executable invoked as `ssh`, `scp`, or `sftp`. One
 binary, role dispatch by `argv[0]`. It handles what it can natively and
 delegates the rest to a real OpenSSH program. Delegation prefers the OS OpenSSH
 client; a bundled client is the last resort.
@@ -21,17 +21,17 @@ reads the same config for routing and native behavior.
 
 | Tier | Condition | Executor |
 |---|---|---|
-| 1 Native | Enrolled; every required capability native | Switchboard peer protocol |
-| 2 OpenSSH over Switchboard | Enrolled; some capability non-native; bridge usable | OpenSSH client → switchboard stream → peer `sshd -i` |
+| 1 Native | Enrolled; every required capability native | Switchshell peer protocol |
+| 2 OpenSSH over Switchshell | Enrolled; some capability non-native; bridge usable | OpenSSH client → switchshell stream → peer `sshd -i` |
 | 3 OpenSSH direct | Not enrolled, explicit transport, non-default port, account the bridge cannot serve, or bridge unavailable | OpenSSH client, normal network |
 | — Hard failure | Remote denial, host-key mismatch, failure after a tier selected | Exit 255, no fallback |
 
 Tier 3 is forbidden for a key-shaped destination, and for any enrolled
-destination when `SWITCHBOARD_SSH_NO_DIRECT=1`.
+destination when `SWITCHSHELL_SSH_NO_DIRECT=1`.
 
 ```mermaid
 flowchart TD
-  A["ssh"] --> B["switchboard"]
+  A["ssh"] --> B["switchshell"]
   B --> C["config + capability scan"]
   C --> D{"enrolled?"}
   D -->|no| P["tier 3"]
@@ -47,8 +47,8 @@ flowchart TD
 ### 1.2 Goals
 
 1. Existing `ssh`, `scp`, `sftp`, `~/.ssh`, and scripts keep working.
-2. Switchboard parses `ssh_config` for routing, effective host values, and
-   native forwarding, so existing `Host` blocks activate Switchboard behavior.
+2. Switchshell parses `ssh_config` for routing, effective host values, and
+   native forwarding, so existing `Host` blocks activate Switchshell behavior.
 3. `-L`, `-R`, `-D`, and `-W` are native over the iroh connection; NAT punching
    is inherited, so no public `sshd` or listening port is required.
 4. Enrolled destinations never silently escape to direct SSH. Explicit
@@ -145,7 +145,7 @@ destination that fails key parsing is an error, never a hostname.
 | `ssh laptop` | enrolled, bridge ready | native |
 | `ssh laptop make test` | enrolled, bridge ready | native |
 | `ssh -L 8080:db:5432 laptop` | enrolled, bridge ready | native |
-| `ssh -A laptop` | enrolled, bridge ready | OpenSSH over Switchboard |
+| `ssh -A laptop` | enrolled, bridge ready | OpenSSH over Switchshell |
 | `ssh -A laptop` | enrolled, no bridge | OpenSSH direct, warning |
 | `ssh -i key laptop` | enrolled | native; identity ignored |
 | `ssh -p 2222 laptop` | enrolled | OpenSSH direct, warning |
@@ -184,7 +184,7 @@ capability.
 | A7 | `-i`, `IdentityFile`, certs, agent keys | ignored | 1 | Device identity; keys unread |
 | A8 | Host-key directives | ignored | 1 | Native trust is the pinned node key |
 | A9 | `ProxyJump`, `ProxyCommand` | none | — | Tier 3 |
-| A10 | Config proxy invoking Switchboard | none | — | Recursion error |
+| A10 | Config proxy invoking Switchshell | none | — | Recursion error |
 | A11 | `-p`/`Port` other than 22 | none | — | Tier 3 |
 | A12 | Password/kbd-interactive auth | none | — | Tier 3; bridge accepts keys only |
 | A13 | `RequestTTY`, `RemoteCommand` | `Shell.Open` | 1 | |
@@ -373,7 +373,7 @@ pub struct ForwardAccept { pub id: u64, pub stream_id: u64 }
 ```mermaid
 sequenceDiagram
   participant A as app
-  participant S as switchboard
+  participant S as switchshell
   participant D as peer
   participant T as target
   A->>S: connect 127.0.0.1:8080
@@ -418,7 +418,7 @@ pub enum BridgeReply {
 
 ```mermaid
 sequenceDiagram
-  participant S as switchboard
+  participant S as switchshell
   participant D as peer
   participant SSHD as sshd -i
   participant O as OpenSSH
@@ -470,7 +470,7 @@ The client floor is OpenSSH 7.3, probed with `ssh -V` and cached per executable
 by path, mtime, and size. A system client older than 7.3 or an unparsable banner
 uses a ≥7.3 bundled client when present; otherwise tier 2 is unavailable
 (warning, or `255` in strict/key-shaped mode). An explicitly invalid
-`SWITCHBOARD_SSH_OPENSSH` override is a hard failure, never a bundled fallback.
+`SWITCHSHELL_SSH_OPENSSH` override is a hard failure, never a bundled fallback.
 
 ## 8. Transfer, bundle, install
 
@@ -487,11 +487,11 @@ sshd-less peers. No `Copy.Open` frames are allocated and no copy code ships.
 Bundle:
 
 ```text
-switchboard/
-  bin/switchboard
-  bin/ssh -> switchboard
-  bin/scp -> switchboard
-  bin/sftp -> switchboard
+switchshell/
+  bin/switchshell
+  bin/ssh -> switchshell
+  bin/scp -> switchshell
+  bin/sftp -> switchshell
   libexec/openssh/{ssh,scp,sftp,sshd,sftp-server}   # optional
   share/sshd_config.template
   share/known_hosts.managed
@@ -506,14 +506,14 @@ Install modes:
 
 | Mode | Layout | PATH |
 |---|---|---|
-| User | `~/.local/share/switchboard/client/bin`, role hardlinks | User adds dir first; printed, not edited |
-| System | `/usr/local/libexec/switchboard/client/bin`, links in `/usr/local/bin` | Never `/usr/bin/ssh` |
+| User | `~/.local/share/switchshell/client/bin`, role hardlinks | User adds dir first; printed, not edited |
+| System | `/usr/local/libexec/switchshell/client/bin`, links in `/usr/local/bin` | Never `/usr/bin/ssh` |
 | Portable | Extracted bundle | Absolute path or `bin/` |
 
 Uninstall removes the shim dir and bundle files; never user config, keys, known
 hosts, or system SSH.
 
-Build: `cargo xtask switchboard-bundle --target … [--with-openssh dir] --out …`,
+Build: `cargo xtask switchshell-bundle --target … [--with-openssh dir] --out …`,
 `SOURCE_DATE_EPOCH`, sorted entries, normalized mtimes, component hashes,
 `BUILD-INFO.json`; two builds byte-identical.
 
@@ -565,7 +565,7 @@ document/doctor; config drift → `ssh -G` oracle; OS OpenSSH drift → min vers
 share 255 → stderr marker and log; bundled fallback security updates; PATH
 shadowing → dedicated dir.
 
-**Resolved:** native → OpenSSH over Switchboard → direct; denial hard fail; OS
+**Resolved:** native → OpenSSH over Switchshell → direct; denial hard fail; OS
 client first, bundled last; whole invocation; PATH-first shim dir; native
 tunnels; `shell` authority; key-shaped never direct; SCP/SFTP via
 `-o ProxyCommand`; OpenSSH floor 7.3 with a cached `ssh -V` probe and bundled

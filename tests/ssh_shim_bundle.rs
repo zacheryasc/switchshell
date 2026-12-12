@@ -1,4 +1,4 @@
-//! Black-box reproducibility tests for `cargo xtask switchboard-bundle`.
+//! Black-box reproducibility tests for `cargo xtask switchshell-bundle`.
 //!
 //! The test builds the xtask binary once and then runs it directly, so parallel
 //! tests do not queue on Cargo's artifact lock.
@@ -12,11 +12,11 @@ use std::process::{Command, Output};
 use std::sync::LazyLock;
 
 use swactor_process::command_output;
-use switchboard_ssh_shim_support::openssh::bundled_sshd;
+use switchshell_ssh_shim_support::openssh::bundled_sshd;
 use tempfile::TempDir;
 
-const BIN: &str = env!("CARGO_BIN_EXE_switchboard");
-const WORKSPACE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+const BIN: &str = env!("CARGO_BIN_EXE_switchshell");
+const WORKSPACE: &str = env!("CARGO_MANIFEST_DIR");
 
 fn cargo() -> std::ffi::OsString {
     std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into())
@@ -95,8 +95,8 @@ fn bundle_at(
     command
         .current_dir(WORKSPACE)
         .env_remove("SOURCE_DATE_EPOCH")
-        .env_remove("SWITCHBOARD_BUNDLE_BINARY")
-        .args(["switchboard-bundle", "--target", "test-triple", "--out"])
+        .env_remove("SWITCHSHELL_BUNDLE_BINARY")
+        .args(["switchshell-bundle", "--target", "test-triple", "--out"])
         .arg(out)
         .arg("--binary")
         .arg(binary);
@@ -106,7 +106,7 @@ fn bundle_at(
     if let Some(epoch) = source_date_epoch {
         command.env("SOURCE_DATE_EPOCH", epoch);
     }
-    command_output(&mut command).expect("run xtask switchboard-bundle")
+    command_output(&mut command).expect("run xtask switchshell-bundle")
 }
 
 fn snapshot(root: &Path) -> Vec<(String, Vec<u8>, i64, u32)> {
@@ -152,7 +152,7 @@ fn two_bundles_are_identical_and_layout_is_complete() {
     }
     assert_eq!(snapshot(&first), snapshot(&second), "bundles differ");
     for path in [
-        "bin/switchboard",
+        "bin/switchshell",
         "share/sshd_config.template",
         "share/known_hosts.managed",
         "licenses/OpenSSH-LICENSE",
@@ -164,13 +164,13 @@ fn two_bundles_are_identical_and_layout_is_complete() {
         let link = first.join("bin").join(role);
         assert!(link.is_file());
         assert_eq!(
-            fs::metadata(first.join("bin/switchboard")).unwrap().ino(),
+            fs::metadata(first.join("bin/switchshell")).unwrap().ino(),
             fs::metadata(link).unwrap().ino(),
             "{role} must be a hardlink"
         );
     }
     assert!(!first.join("libexec").exists(), "OpenSSH was not requested");
-    assert_eq!(bundled_sshd(&first.join("bin/switchboard")), None);
+    assert_eq!(bundled_sshd(&first.join("bin/switchshell")), None);
     let info: serde_json::Value =
         serde_json::from_slice(&fs::read(first.join("BUILD-INFO.json")).unwrap()).unwrap();
     assert_eq!(info["target"], "test-triple");
@@ -198,7 +198,7 @@ fn two_bundles_are_identical_and_layout_is_complete() {
     };
     assert_eq!(paths, sorted, "component list must be sorted");
     paths.dedup();
-    assert!(paths.contains(&"bin/switchboard"));
+    assert!(paths.contains(&"bin/switchshell"));
     assert!(paths.contains(&"share/sshd_config.template"));
     assert!(!paths.contains(&"BUILD-INFO.json"));
 }
@@ -220,7 +220,7 @@ fn bundled_openssh_is_optional_but_complete_when_supplied() {
     let output = bundle_at(&out, Some(&openssh), Path::new(BIN), None);
     assert!(output.status.success(), "{output:?}");
     assert_eq!(
-        bundled_sshd(&out.join("bin/switchboard")),
+        bundled_sshd(&out.join("bin/switchshell")),
         Some(out.join("libexec/openssh/sshd"))
     );
     for name in ["ssh", "scp", "sftp", "sshd", "sftp-server"] {
@@ -269,7 +269,7 @@ fn bundled_openssh_is_optional_but_complete_when_supplied() {
     );
     assert!(
         !output.status.success(),
-        "missing switchboard binary must fail"
+        "missing switchshell binary must fail"
     );
 }
 

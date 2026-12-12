@@ -3,5 +3,5 @@
 
 #[test]
 fn production_fleet_and_seeded_chaos() {
-    switchboard_e2e_fuzz::integration(env!("CARGO_BIN_EXE_switchboard"));
+    switchshell_e2e_fuzz::integration(env!("CARGO_BIN_EXE_switchshell"));
 }

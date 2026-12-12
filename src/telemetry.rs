@@ -19,8 +19,8 @@ use swactor_engine::{EngineHandle, EngineMetrics, TaskSpawner};
 
 use crate::cluster::Membership;
 use crate::telemetry_access;
-use switchboard::access::Access;
-use switchboard::authority::Authority;
+use switchshell::access::Access;
+use switchshell::authority::Authority;
 
 pub struct NodeTelemetry {
     endpoint: Arc<TelemetryEndpoint>,

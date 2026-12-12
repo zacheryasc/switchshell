@@ -1,4 +1,4 @@
-//! Client side of the bridge: the hidden `switchboard proxy --target` role,
+//! Client side of the bridge: the hidden `switchshell proxy --target` role,
 //! opaque SSH byte splicing, and managed-known-hosts helpers.
 
 use std::ffi::{OsStr, OsString};
@@ -21,7 +21,7 @@ pub struct ProxyOptions {
     /// Node key or pinned node name from `names.json`.
     pub target: String,
     pub user: Option<String>,
-    /// Session identity key; also read from `SWITCHBOARD_BRIDGE_KEY`.
+    /// Session identity key; also read from `SWITCHSHELL_BRIDGE_KEY`.
     pub key: Option<PathBuf>,
 }
 
@@ -44,7 +44,7 @@ impl std::fmt::Display for ProxyError {
 
 impl std::error::Error for ProxyError {}
 
-/// Parse `switchboard proxy [--target TARGET] [--user USER] [--key PATH]`.
+/// Parse `switchshell proxy [--target TARGET] [--user USER] [--key PATH]`.
 /// `proxy` itself is optional so tests and hooks can pass the tail directly.
 pub fn parse_args(args: &[OsString]) -> Result<ProxyOptions, ProxyError> {
     let mut target = None;
@@ -161,11 +161,11 @@ impl Failure {
     #[cfg(not(test))]
     pub fn marker(&self) -> &'static str {
         match self {
-            Self::Denied(_) => "switchboard bridge: denied",
-            Self::Unavailable(_) => "switchboard bridge: unavailable",
-            Self::HostKeyMismatch => "switchboard bridge: host key mismatch",
-            Self::Protocol(_) => "switchboard bridge: protocol error",
-            Self::Io(_) => "switchboard bridge: transport error",
+            Self::Denied(_) => "switchshell bridge: denied",
+            Self::Unavailable(_) => "switchshell bridge: unavailable",
+            Self::HostKeyMismatch => "switchshell bridge: host key mismatch",
+            Self::Protocol(_) => "switchshell bridge: protocol error",
+            Self::Io(_) => "switchshell bridge: transport error",
         }
     }
 }
@@ -231,7 +231,7 @@ pub async fn run(args: Vec<OsString>) -> anyhow::Result<i32> {
         Ok(options) => options,
         Err(error) => {
             eprintln!("{error}");
-            eprintln!("switchboard bridge: usage");
+            eprintln!("switchshell bridge: usage");
             return Ok(crate::sshshim::HARD_FAILURE_EXIT);
         }
     };
@@ -239,7 +239,7 @@ pub async fn run(args: Vec<OsString>) -> anyhow::Result<i32> {
     let key_path = options
         .key
         .clone()
-        .or_else(|| std::env::var_os("SWITCHBOARD_BRIDGE_KEY").map(PathBuf::from));
+        .or_else(|| std::env::var_os("SWITCHSHELL_BRIDGE_KEY").map(PathBuf::from));
     match run_inner(options, key_path).await {
         Ok(code) => Ok(code),
         Err(failure) => {

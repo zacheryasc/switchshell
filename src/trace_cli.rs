@@ -1,4 +1,4 @@
-//! `switchboard trace`: run the real client, keep a trace, show a report.
+//! `switchshell trace`: run the real client, keep a trace, show a report.
 
 use std::fs;
 #[cfg(not(test))]
@@ -17,11 +17,11 @@ use crate::shell_cli::ProbeConfig;
 
 const USAGE: &str = "\
 usage:
-  switchboard trace <computer> [sweep options] [workload options]
-  switchboard trace connect <computer> [--out PATH]
-  switchboard trace exec <computer> [--out PATH] -- <program> [args...]
-  switchboard trace workload <computer> [options]
-  switchboard trace sweep <computer> [sweep options] [workload options]
+  switchshell trace <computer> [sweep options] [workload options]
+  switchshell trace connect <computer> [--out PATH]
+  switchshell trace exec <computer> [--out PATH] -- <program> [args...]
+  switchshell trace workload <computer> [options]
+  switchshell trace sweep <computer> [sweep options] [workload options]
 
 options:
   --out PATH                 HTML report path; the trace is PATH with a .jsonl
@@ -138,7 +138,7 @@ impl Drop for Artifacts {
 const PROBE_PRE_SLEEP_MS: u64 = 3000;
 const PROBE_POST_SLEEP_MS: u64 = 5000;
 const REPORT_SCRIPT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/trace-report.py.zst"));
-const REPORT_SCRIPT_LEN: usize = include_bytes!("../../../tools/trace-report.py").len();
+const REPORT_SCRIPT_LEN: usize = include_bytes!("../tools/trace-report.py").len();
 
 #[cfg(not(test))]
 #[derive(Default)]
@@ -562,11 +562,11 @@ fn parse_out(args: &[String]) -> Result<Option<PathBuf>> {
 
 fn output_paths(out: Option<PathBuf>) -> Result<(PathBuf, PathBuf)> {
     let report = out.unwrap_or_else(|| {
-        std::env::var_os("SWITCHBOARD_TRACE_DIR")
+        std::env::var_os("SWITCHSHELL_TRACE_DIR")
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from("target/trace"))
             .join(run_id())
-            .join("switchboard-trace.html")
+            .join("switchshell-trace.html")
     });
     let report = match report.extension().and_then(|value| value.to_str()) {
         None => report.with_extension("html"),
@@ -687,7 +687,7 @@ fn plan_workload(options: &WorkloadOptions) -> Result<WorkloadPlan> {
     } else {
         format!("sleep {:.3}; ", pre_sleep_ms as f64 / 1000.0)
     };
-    let payload = format!("\"${{TMPDIR:-/tmp}}/switchboard-trace-{}.txt\"", run_id());
+    let payload = format!("\"${{TMPDIR:-/tmp}}/switchshell-trace-{}.txt\"", run_id());
     let (setup, run) = match direction {
         Direction::Down => match source {
             Source::File => (
@@ -696,7 +696,7 @@ fn plan_workload(options: &WorkloadOptions) -> Result<WorkloadPlan> {
                     vec![
                         "-c".to_owned(),
                         format!(
-                            "set -C; yes 'switchboard deterministic workload line' | head -c {bytes} > {payload}"
+                            "set -C; yes 'switchshell deterministic workload line' | head -c {bytes} > {payload}"
                         ),
                     ],
                 )),
@@ -727,7 +727,7 @@ fn plan_workload(options: &WorkloadOptions) -> Result<WorkloadPlan> {
                     vec![
                         "-c".to_owned(),
                         format!(
-                            "{pre_sleep}yes 'switchboard deterministic workload line' | head -c {bytes}{sleep}"
+                            "{pre_sleep}yes 'switchshell deterministic workload line' | head -c {bytes}{sleep}"
                         ),
                     ],
                 ),
@@ -953,7 +953,7 @@ fn sweep_trace_path(report: &Path, mib: u64, repeat: u64, repeats: u64) -> PathB
     let stem = report
         .file_stem()
         .and_then(|value| value.to_str())
-        .unwrap_or("switchboard-sweep");
+        .unwrap_or("switchshell-sweep");
     report.with_file_name(format!("{stem}-{mib}MiB-r{repeat}of{repeats}.jsonl"))
 }
 
@@ -1135,7 +1135,7 @@ impl ProbeChild {
         trace: &Path,
         metrics: Option<swactor::stats::MetricsLevel>,
     ) -> Result<Self> {
-        let executable = std::env::current_exe().context("resolve switchboard executable")?;
+        let executable = std::env::current_exe().context("resolve switchshell executable")?;
         let mut command = Command::new(executable);
         command
             .arg("trace")
@@ -1288,7 +1288,7 @@ mod tests {
     #[test]
     fn report_and_trace_paths_share_a_stem() {
         let directory = std::env::temp_dir().join(format!(
-            "switchboard-trace-test-{}-paths",
+            "switchshell-trace-test-{}-paths",
             std::process::id()
         ));
         let (trace, report) = output_paths(Some(directory.join("bench"))).unwrap();
@@ -1300,11 +1300,11 @@ mod tests {
         let (trace, report) = output_paths(None).unwrap();
         assert_eq!(
             report.file_name().and_then(|value| value.to_str()),
-            Some("switchboard-trace.html")
+            Some("switchshell-trace.html")
         );
         assert_eq!(
             trace.file_name().and_then(|value| value.to_str()),
-            Some("switchboard-trace.jsonl")
+            Some("switchshell-trace.jsonl")
         );
     }
 

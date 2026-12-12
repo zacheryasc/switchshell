@@ -8,7 +8,7 @@ use anyhow::{Context, Result, ensure};
 use iroh::{PublicKey, RelayUrl};
 use serde::Deserialize;
 
-use switchboard::access::MAX_SEEDS;
+use switchshell::access::MAX_SEEDS;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

@@ -1,6 +1,6 @@
 //! Shared-source harness for the shim's process-level integration tests.
 //!
-//! The shim lives in the `switchboard` binary, so an integration test cannot
+//! The shim lives in the `switchshell` binary, so an integration test cannot
 //! import its modules. These are the same `types.rs`, `exec.rs`, and
 //! `detach.rs` sources compiled into a library: public items stay reachable
 //! and the tests drive the production process machinery directly.
@@ -25,13 +25,13 @@ mod argv {
     }
 }
 
-#[path = "../../src/sshshim/types.rs"]
+#[path = "../../../src/sshshim/types.rs"]
 pub mod types;
 pub use types::*;
 
-#[path = "../../src/sshshim/detach.rs"]
+#[path = "../../../src/sshshim/detach.rs"]
 pub mod detach;
-#[path = "../../src/sshshim/exec.rs"]
+#[path = "../../../src/sshshim/exec.rs"]
 pub mod exec;
-#[path = "../../src/sshshim/openssh.rs"]
+#[path = "../../../src/sshshim/openssh.rs"]
 pub mod openssh;

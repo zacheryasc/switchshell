@@ -15,7 +15,7 @@ use iroh::endpoint::ConnectionError;
 use iroh::{Endpoint, EndpointAddr, PublicKey, RelayMode, SecretKey};
 use swactor_engine::ActorCompletion;
 use swactor_engine::{Engine, TaskSpawner, TokioBackend, TokioConfig};
-use switchboard::access::{Access, Capability};
+use switchshell::access::{Access, Capability};
 
 const ALPN: &[u8] = b"switchboard/acl-watcher/1";
 
@@ -230,7 +230,7 @@ fn preserving_grant_keeps_connection_open() {
 /// open after `copy` is revoked.
 #[test]
 fn alive_refresh_rebases_then_later_capability_loss_closes() {
-    use switchboard::authority::Authority;
+    use switchshell::authority::Authority;
 
     let directory = tempfile::tempdir().expect("tempdir");
     let node = key(7);
@@ -273,7 +273,7 @@ fn alive_refresh_rebases_then_later_capability_loss_closes() {
 fn transport_close_retires_the_authority_slot() {
     use std::sync::Arc;
 
-    use switchboard::authority::Authority;
+    use switchshell::authority::Authority;
 
     let engine = engine();
     let tasks = engine.task_spawner();

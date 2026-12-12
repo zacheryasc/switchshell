@@ -14,8 +14,8 @@ use std::fs;
 use std::path::Path;
 
 use iroh::{PublicKey, SecretKey};
-use switchboard::access::{Access, Capability};
-use switchboard::authority_core::{Conn, Event, Lifecycle, Session, Stream};
+use switchshell::access::{Access, Capability};
+use switchshell::authority_core::{Conn, Event, Lifecycle, Session, Stream};
 
 use crate::table::{parse_event, parse_state, state_key};
 
@@ -37,7 +37,6 @@ fn cap_from(index: u32) -> Option<Capability> {
         0 => Some(Capability::Shell),
         1 => Some(Capability::Copy),
         2 => Some(Capability::Telemetry),
-        3 => Some(Capability::Machine),
         _ => None,
     }
 }
@@ -49,7 +48,6 @@ fn cap_mask(caps: &BTreeSet<Capability>) -> u32 {
             Capability::Shell => 1,
             Capability::Copy => 2,
             Capability::Telemetry => 4,
-            Capability::Machine => 8,
         };
     }
     mask
@@ -61,7 +59,6 @@ fn caps_from_mask(mask: u32) -> BTreeSet<Capability> {
         Capability::Shell,
         Capability::Copy,
         Capability::Telemetry,
-        Capability::Machine,
     ]
     .into_iter()
     .enumerate()
@@ -163,7 +160,6 @@ impl Machine {
         match gate {
             0 => true,
             1 => self.access.allows(&peer_key(peer), Capability::Telemetry),
-            2 => self.access.allows(&peer_key(peer), Capability::Machine),
             _ => false,
         }
     }
@@ -202,9 +198,6 @@ impl Machine {
                 1 => self
                     .access
                     .allows(&peer_key(conn.peer), Capability::Telemetry),
-                2 => self
-                    .access
-                    .allows(&peer_key(conn.peer), Capability::Machine),
                 _ => false,
             };
             let caps = cap_mask(&self.access.snapshot().caps_owned(&peer_key(conn.peer)));

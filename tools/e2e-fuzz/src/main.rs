@@ -3,9 +3,9 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
-use switchboard_e2e_fuzz::case::*;
-use switchboard_e2e_fuzz::evidence::atomic_json;
-use switchboard_e2e_fuzz::{generate, read_plan, shrink, supervisor};
+use switchshell_e2e_fuzz::case::*;
+use switchshell_e2e_fuzz::evidence::atomic_json;
+use switchshell_e2e_fuzz::{generate, read_plan, shrink, supervisor};
 
 fn main() -> ExitCode {
     if let Some(result) = supervisor::internal() {
@@ -83,7 +83,7 @@ fn arguments() -> Result<Arguments, String> {
 }
 
 fn usage() -> String {
-    "usage: switchboard-e2e-fuzz <plan|run|replay|shrink|idle-profile|cleanup> ...\n\
+    "usage: switchshell-e2e-fuzz <plan|run|replay|shrink|idle-profile|cleanup> ...\n\
      plan --profile regression|generated|soak --lane linux|wine|windows --seed N --steps N [--seconds N] --out PLAN\n\
      run --plan PLAN --binary PATH [--windows-binary PATH] [--image ID] [--shell PATH] [--seconds N] --artifacts NEW_DIR\n\
      replay --plan PLAN [--case ID] [--builds BUILDS] [--allow-cross-build] --binary PATH ... --artifacts NEW_DIR\n\
@@ -100,7 +100,7 @@ fn dispatch(arguments: &Arguments) -> Result<(), String> {
         "shrink" => diagnose(arguments),
         #[cfg(target_os = "linux")]
         "idle-profile" => {
-            let report = switchboard_e2e_fuzz::idle_profile(
+            let report = switchshell_e2e_fuzz::idle_profile(
                 arguments.value("binary")?,
                 arguments.number("seconds")?,
             )

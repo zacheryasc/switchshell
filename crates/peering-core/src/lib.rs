@@ -2,13 +2,13 @@
 //!
 //! This crate is the Rust half of the bounded core-equivalence evidence. It is
 //! a direct, I/O-free transcription of `AbsState.step` in
-//! `apps/switchboard/verification/peering/Abstract.lean`; it owns no keys, no
-//! locks, no filesystem, and no async runtime. `switchboard::authority` keeps
+//! `verification/peering/Abstract.lean`; it owns no keys, no
+//! locks, no filesystem, and no async runtime. `switchshell::authority` keeps
 //! the production seam, and the BFS/corpus harnesses drive this core and the
 //! production adapter against the same Lean-generated transition table.
 //!
 //! [`Lifecycle`] here is the finite `AbsState` of the Lean model, not
-//! `switchboard::authority::Lifecycle` (the locked production seam over real
+//! `switchshell::authority::Lifecycle` (the locked production seam over real
 //! keys and `Access`). Core equivalence does not claim that the two are the
 //! same object; it proves this pure transcription against the model's total
 //! bounded table.

@@ -19,8 +19,8 @@ use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
 use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
 
-use switchboard_ssh_shim_support::detach;
-use switchboard_ssh_shim_support::types::*;
+use switchshell_ssh_shim_support::detach;
+use switchshell_ssh_shim_support::types::*;
 
 fn unix_pipe() -> std::io::Result<(OwnedFd, OwnedFd)> {
     let mut descriptors = [-1; 2];
@@ -81,7 +81,7 @@ fn parent_returns_after_setup_and_the_child_owns_the_session() {
 
     let script = r#"
         [ "$(readlink /proc/self/fd/0)" = "/dev/null" ] || exit 11
-        printf '\1' > "/proc/self/fd/$SWITCHBOARD_DETACH_STATUS_FD" || exit 12
+        printf '\1' > "/proc/self/fd/$SWITCHSHELL_DETACH_STATUS_FD" || exit 12
         printf running > "/proc/self/fd/$DTCH_MARKER_FD" || exit 13
         sleep 30
         exit 7

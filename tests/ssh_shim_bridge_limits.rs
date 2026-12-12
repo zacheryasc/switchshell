@@ -14,7 +14,7 @@ use std::process::Command;
 use swactor_process::command_output;
 use tempfile::TempDir;
 
-const BIN: &str = env!("CARGO_BIN_EXE_switchboard");
+const BIN: &str = env!("CARGO_BIN_EXE_switchshell");
 
 #[test]
 fn failed_bridge_preflight_is_hard_and_removes_the_session_key() {
@@ -32,7 +32,7 @@ fn failed_bridge_preflight_is_hard_and_removes_the_session_key() {
         .arg("not-a-node-key")
         .arg("--key")
         .arg(&key);
-    let output = command_output(&mut command).expect("run switchboard proxy");
+    let output = command_output(&mut command).expect("run switchshell proxy");
 
     assert_eq!(output.status.code(), Some(255));
     assert!(
@@ -41,7 +41,7 @@ fn failed_bridge_preflight_is_hard_and_removes_the_session_key() {
     );
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        stderr.contains("switchboard bridge:"),
+        stderr.contains("switchshell bridge:"),
         "unexpected stderr: {stderr}"
     );
 }

@@ -160,7 +160,7 @@ fn older_member_response_requests_upgrade() {
             .await
             .unwrap();
             let error = response(&mut reply.as_slice()).await.unwrap_err();
-            assert!(error.to_string().contains("upgrade its Switchboard daemon"));
+            assert!(error.to_string().contains("upgrade its Switchshell daemon"));
         }
     });
 }

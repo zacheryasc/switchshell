@@ -2974,7 +2974,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "switchboard"
+name = "switchshell"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -2994,6 +2994,7 @@ dependencies = [
  "rustix",
  "serde",
  "serde_json",
+ "signal-hook",
  "swactor",
  "swactor-engine",
  "swactor-process",
@@ -3007,7 +3008,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "switchboard-fuzz"
+name = "switchshell-fuzz"
 version = "0.0.0"
 dependencies = [
  "anyhow",
@@ -3019,7 +3020,7 @@ dependencies = [
  "serde",
  "serde_json",
  "swactor-process",
- "switchboard",
+ "switchshell",
  "tempfile",
  "tokio",
 ]

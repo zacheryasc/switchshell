@@ -12,14 +12,14 @@ use super::{SavedCase, build_cases, failed_case, number};
 #[test]
 fn mutation_campaign() {
     support::install_mint(|engine| engine.task_spawner());
-    let iterations = number("SWITCHBOARD_COMPONENT_FUZZ_MUTATIONS", 64, 65_536) as usize;
+    let iterations = number("SWITCHSHELL_COMPONENT_FUZZ_MUTATIONS", 64, 65_536) as usize;
     let seed = number(
-        "SWITCHBOARD_COMPONENT_FUZZ_MUTATION_SEED",
+        "SWITCHSHELL_COMPONENT_FUZZ_MUTATION_SEED",
         0x6d75_7461,
         u64::MAX,
     );
     let kinds: Option<std::collections::BTreeSet<String>> =
-        std::env::var("SWITCHBOARD_COMPONENT_FUZZ_MUTATION_KINDS")
+        std::env::var("SWITCHSHELL_COMPONENT_FUZZ_MUTATION_KINDS")
             .ok()
             .map(|value| value.split(',').map(str::to_owned).collect());
     let mut random = Random(seed | 1);
@@ -72,7 +72,7 @@ fn mutation_campaign() {
         }
     }
     eprintln!(
-        "switchboard mutation: attempted={attempted}, completed={completed}, rejected={rejected}, novel_observations={}",
+        "switchshell mutation: attempted={attempted}, completed={completed}, rejected={rejected}, novel_observations={}",
         signatures.len(),
     );
     assert!(
@@ -83,7 +83,7 @@ fn mutation_campaign() {
 
 #[test]
 fn peering_language_mutations_do_not_panic() {
-    let iterations = number("SWITCHBOARD_PEERING_MUTATIONS", 64, 65_536) as usize;
+    let iterations = number("SWITCHSHELL_PEERING_MUTATIONS", 64, 65_536) as usize;
     let mut random = Random(0x7065_6572_6d75 | 1);
     // Directed flood seeds are covered by the deterministic languages; running
     // them for every mutant would turn this lane into an fsync benchmark.
@@ -281,12 +281,12 @@ fn mutate_access_case(case: &mut access::Case, random: &mut Random) {
         0 => access::Op::Load,
         1 => access::Op::Grant {
             peer: 1 + random.below(8) as u8,
-            caps: random.below(16) as u8,
+            caps: random.below(8) as u8,
             label: random.below(6) as u8,
         },
         2 => access::Op::Revoke {
             peer: 1 + random.below(8) as u8,
-            caps: random.below(16) as u8,
+            caps: random.below(8) as u8,
         },
         3 => access::Op::Drop {
             peer: 1 + random.below(8) as u8,

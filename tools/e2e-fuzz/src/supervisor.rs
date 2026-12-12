@@ -190,7 +190,7 @@ pub fn run(
         let mut builds = Vec::new();
         let binary = freeze(
             &inputs.binary,
-            &root.join("private/input-switchboard"),
+            &root.join("private/input-switchshell"),
             "switchboard",
             &mut builds,
         )?;
@@ -200,7 +200,7 @@ pub fn run(
             .map(|path| {
                 freeze(
                     path,
-                    &root.join("private/input-switchboard.exe"),
+                    &root.join("private/input-switchshell.exe"),
                     "windows-switchboard",
                     &mut builds,
                 )
@@ -277,24 +277,24 @@ pub(crate) fn command(config: &Config, role: &str) -> Command {
     let mut command = Command::new(&config.executable);
     command
         .args(&config.arguments)
-        .env("SWITCHBOARD_E2E_ROLE", role)
-        .env("SWITCHBOARD_E2E_ROOT", &config.root)
-        .env("SWITCHBOARD_E2E_NONCE", &config.nonce);
+        .env("SWITCHSHELL_E2E_ROLE", role)
+        .env("SWITCHSHELL_E2E_ROOT", &config.root)
+        .env("SWITCHSHELL_E2E_NONCE", &config.nonce);
     command
 }
 
 pub fn internal() -> Option<Result<(), Failure>> {
-    let role = std::env::var("SWITCHBOARD_E2E_ROLE").ok()?;
+    let role = std::env::var("SWITCHSHELL_E2E_ROLE").ok()?;
     Some((|| {
         let root = PathBuf::from(
-            std::env::var_os("SWITCHBOARD_E2E_ROOT")
+            std::env::var_os("SWITCHSHELL_E2E_ROOT")
                 .ok_or_else(|| io_failure("missing private root"))?,
         );
         let config: Config =
             serde_json::from_reader(File::open(root.join("owner.json")).map_err(io_failure)?)
                 .map_err(io_failure)?;
         if root != config.root
-            || std::env::var("SWITCHBOARD_E2E_NONCE").ok().as_deref() != Some(config.nonce.as_str())
+            || std::env::var("SWITCHSHELL_E2E_NONCE").ok().as_deref() != Some(config.nonce.as_str())
         {
             return Err(io_failure("worker ownership tag mismatch"));
         }

@@ -9,11 +9,11 @@ use swactor_process::command_status;
 
 use crate::bootstrap::Bootstrap;
 
-const HOME: &str = "/opt/switchboard-remote-access";
-const STATE: &str = "/var/lib/switchboard-remote-access";
-const NAME: &str = "switchboard-remote-access.service";
-const UNIT: &str = "/etc/systemd/system/switchboard-remote-access.service";
-const DEFINITION: &[u8] = include_bytes!("../linux/switchboard-remote-access.service");
+const HOME: &str = "/opt/switchshell-remote-access";
+const STATE: &str = "/var/lib/switchshell-remote-access";
+const NAME: &str = "switchshell-remote-access.service";
+const UNIT: &str = "/etc/systemd/system/switchshell-remote-access.service";
+const DEFINITION: &[u8] = include_bytes!("../packaging/linux/switchshell-remote-access.service");
 
 pub(super) fn setup(install: bool) -> Result<()> {
     ensure!(
@@ -30,19 +30,19 @@ pub(super) fn setup(install: bool) -> Result<()> {
 }
 
 fn install_member() -> Result<()> {
-    let exe = std::env::current_exe().context("locate Switchboard executable")?;
+    let exe = std::env::current_exe().context("locate Switchshell executable")?;
     let source = exe.with_file_name("bootstrap.json");
     Bootstrap::load(&source)?;
     let home = Path::new(HOME);
     DirBuilder::new()
         .mode(0o755)
         .create(home)
-        .context("create new Switchboard installation directory")?;
+        .context("create new Switchshell installation directory")?;
     let mut state_created = false;
     let mut unit_created = false;
     let result = (|| {
         for (source, name, mode) in [
-            (exe, "switchboard", 0o755),
+            (exe, "switchshell", 0o755),
             (source, "bootstrap.json", 0o644),
         ] {
             io::copy(
@@ -58,16 +58,16 @@ fn install_member() -> Result<()> {
         DirBuilder::new()
             .mode(0o700)
             .create(STATE)
-            .context("create new Switchboard identity directory")?;
+            .context("create new Switchshell identity directory")?;
         state_created = true;
         let id = crate::load_identity(Path::new(STATE))?.public();
-        let mut unit = new_file(UNIT, 0o644).context("create new Switchboard service unit")?;
+        let mut unit = new_file(UNIT, 0o644).context("create new Switchshell service unit")?;
         unit_created = true;
         unit.write_all(DEFINITION)
-            .context("write Switchboard service unit")?;
+            .context("write Switchshell service unit")?;
         drop(unit);
         systemctl(&["enable", "--now", NAME])?;
-        println!("Switchboard Remote Access starts at boot as root.\nDevice ID: {id}");
+        println!("Switchshell Remote Access starts at boot as root.\nDevice ID: {id}");
         Ok(())
     })();
     if let Err(error) = result {
@@ -88,25 +88,25 @@ fn install_member() -> Result<()> {
 
 fn uninstall_member() -> Result<()> {
     ensure!(
-        fs::read(UNIT).context("read installed Switchboard service unit")? == DEFINITION,
+        fs::read(UNIT).context("read installed Switchshell service unit")? == DEFINITION,
         "refusing to remove an unrelated or modified service unit"
     );
     systemctl(&["disable", "--now", NAME])?;
     remove_unit()?;
     remove_files(true)?;
-    println!("Switchboard Remote Access was removed.");
+    println!("Switchshell Remote Access was removed.");
     Ok(())
 }
 
 fn remove_unit() -> Result<()> {
-    fs::remove_file(UNIT).context("remove Switchboard service unit")?;
+    fs::remove_file(UNIT).context("remove Switchshell service unit")?;
     systemctl(&["daemon-reload"])
 }
 
 fn remove_files(state_created: bool) -> Result<()> {
-    fs::remove_dir_all(HOME).context("remove Switchboard installation directory")?;
+    fs::remove_dir_all(HOME).context("remove Switchshell installation directory")?;
     if state_created {
-        fs::remove_dir_all(STATE).context("remove Switchboard identity directory")?;
+        fs::remove_dir_all(STATE).context("remove Switchshell identity directory")?;
     }
     Ok(())
 }

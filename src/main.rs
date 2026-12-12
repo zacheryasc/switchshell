@@ -57,10 +57,8 @@ mod linux_service;
 mod live_publication;
 #[cfg(any(not(test), unix))]
 mod local_control;
-#[cfg(all(not(test), feature = "machine", target_os = "linux"))]
-mod machine_member;
 mod measurement;
-use switchboard::names;
+use switchshell::names;
 mod observability;
 mod observability_view;
 mod perf;
@@ -85,14 +83,14 @@ mod acl_tests {
     use std::path::PathBuf;
 
     use iroh::{Endpoint, EndpointAddr, RelayMode, SecretKey};
-    use switchboard::access::{Access, Capability};
+    use switchshell::access::{Access, Capability};
 
     struct StateDir(PathBuf);
 
     impl StateDir {
         fn new() -> Self {
             let path = std::env::temp_dir().join(format!(
-                "switchboard-access-{}",
+                "switchshell-access-{}",
                 SecretKey::generate().public()
             ));
             std::fs::create_dir(&path).unwrap();
@@ -234,9 +232,9 @@ use bootstrap::Bootstrap;
 #[cfg(not(test))]
 use lifecycle::{Effect, Lifecycle, NodeIn, PeerObservation};
 #[cfg(not(test))]
-use switchboard::access::Access;
+use switchshell::access::Access;
 #[cfg(not(test))]
-use switchboard::peer_store;
+use switchshell::peer_store;
 #[cfg(not(test))]
 use telemetry::TelemetryPeers;
 
@@ -244,21 +242,21 @@ use telemetry::TelemetryPeers;
 mod build_info;
 
 #[cfg(not(test))]
-const HELP: &str = "Switchboard — a standalone swactor node\n\
-Usage: switchboard [identity] [OPTIONS]\n\
-       switchboard connect <computer>\n\
-       switchboard exec <computer> -- <program> [args...]\n\
-       switchboard trace <computer> [--mib 16,64,256] [--repeat N] [workload options]\n\
-       switchboard trace connect <computer> [--out PATH]\n\
-       switchboard trace exec <computer> [--out PATH] -- <program> [args...]\n\
-       switchboard trace workload <computer> [--out PATH] [--mib N] [--direction ...] [--source ...] [--probe]\n\
-       switchboard trace sweep <computer> [--mib 16,64,256] [--repeat N] [--out PATH]\n\
-       switchboard forget-name <computer>\n\
-       switchboard status\n\
-       switchboard peers\n\
-       switchboard grant NODE [--caps shell,copy,telemetry,machine] [--label NAME]\n\
-       switchboard revoke NODE [--caps shell,copy,telemetry,machine]\n\
-       switchboard drop NODE\n\
+const HELP: &str = "Switchshell — a standalone swactor node\n\
+Usage: switchshell [identity] [OPTIONS]\n\
+       switchshell connect <computer>\n\
+       switchshell exec <computer> -- <program> [args...]\n\
+       switchshell trace <computer> [--mib 16,64,256] [--repeat N] [workload options]\n\
+       switchshell trace connect <computer> [--out PATH]\n\
+       switchshell trace exec <computer> [--out PATH] -- <program> [args...]\n\
+       switchshell trace workload <computer> [--out PATH] [--mib N] [--direction ...] [--source ...] [--probe]\n\
+       switchshell trace sweep <computer> [--mib 16,64,256] [--repeat N] [--out PATH]\n\
+       switchshell forget-name <computer>\n\
+       switchshell status\n\
+       switchshell peers\n\
+       switchshell grant NODE [--caps shell,copy,telemetry] [--label NAME]\n\
+       switchshell revoke NODE [--caps shell,copy,telemetry]\n\
+       switchshell drop NODE\n\
   connect COMPUTER         Open an interactive terminal (redirected I/O uses ordinary pipes)\n\
   exec COMPUTER -- PROGRAM [ARG...]  Execute directly with byte-exact pipes (no shell expansion)\n\
   cp SOURCE DEST           Copy one file; exactly one operand is COMPUTER:PATH\n\
@@ -267,7 +265,7 @@ Usage: switchboard [identity] [OPTIONS]\n\
   trace exec COMPUTER -- PROGRAM [ARG...]  Byte-exact exec with a trace and report\n\
   trace workload COMPUTER [--mib N] [--direction ...] [--source ...] [--probe]\n\
                                               Run a deterministic transfer workload\n\
-                                              Reports default to target/trace/ (SWITCHBOARD_TRACE_DIR overrides)\n\
+                                              Reports default to target/trace/ (SWITCHSHELL_TRACE_DIR overrides)\n\
   trace sweep COMPUTER [--mib LIST] [--repeat N]\n\
                                               Same sweep, explicit command; sizes are fixed, not adaptive\n\
                                               Choose sizes for several seconds of transfer, excluding probe sleeps\n\
@@ -277,7 +275,7 @@ Usage: switchboard [identity] [OPTIONS]\n\
   identity                 Create/load the identity and print its public node ID, then exit\n\
   --state PATH             Identity, ACL, peer-map, and name directory (default: per-user application data).\n\
                            The CLI control socket always stays in that default directory.\n\
-  --name NAME              Advertised node label (default: Switchboard)\n\
+  --name NAME              Advertised node label (default: Switchshell)\n\
   --relay URL              Override the relay (default: bootstrap URL or iroh public relays)\n\
   --peer NODE_ID           Admit an additional seed peer (repeatable)\n\
   --dashboard-port PORT    Override dashboard.bind port (0 chooses a free port)\n\
@@ -291,7 +289,7 @@ Interactive connect forwards Ctrl-C to the remote shell; Ctrl-] disconnects.";
 
 #[cfg(all(not(test), windows))]
 const WINDOWS_HELP: &str = "\n\nWindows service (run as Administrator):\n\
-  install-service          Install and start Switchboard Remote Access as LocalSystem\n\
+  install-service          Install and start Switchshell Remote Access as LocalSystem\n\
   uninstall-service        Stop and remove the service and its identity";
 
 #[cfg(all(not(test), target_os = "linux"))]
@@ -299,11 +297,6 @@ const LINUX_HELP: &str = "\n\nLinux admin access:\n\
   install-service          Install and start the root member on systemd (run as root)\n\
   uninstall-service        Stop and remove the installed root member and its identity\n\
   --host-admin              Run a root member in the host namespaces";
-
-#[cfg(all(not(test), feature = "machine", target_os = "linux"))]
-const MACHINE_HELP: &str = "\n\nMachine (opt-in):\n\
-  machine-install DIR      Install an empty machine ledger as the unprivileged member\n\
-  --machine-config PATH    Enable the machine backend on a member (absolute path)";
 
 #[cfg(not(test))]
 struct Options {
@@ -317,8 +310,6 @@ struct Options {
     shell: String,
     #[cfg(target_os = "linux")]
     host_admin: bool,
-    #[cfg(all(feature = "machine", target_os = "linux"))]
-    machine_config: Option<PathBuf>,
 }
 
 #[cfg(not(test))]
@@ -339,18 +330,14 @@ impl Options {
             },
             #[cfg(target_os = "linux")]
             host_admin: false,
-            #[cfg(all(feature = "machine", target_os = "linux"))]
-            machine_config: None,
         })
     }
 
     fn parse(mut args: impl Iterator<Item = String>) -> Result<Option<Self>> {
-        let mut options = Self::new(default_state()?, "Switchboard".to_owned())?;
+        let mut options = Self::new(default_state()?, "Switchshell".to_owned())?;
         while let Some(arg) = args.next() {
             if arg == "--help" || arg == "-h" {
                 println!("{HELP}");
-                #[cfg(all(feature = "machine", target_os = "linux"))]
-                println!("{MACHINE_HELP}");
                 #[cfg(windows)]
                 println!("{WINDOWS_HELP}");
                 #[cfg(target_os = "linux")]
@@ -383,14 +370,6 @@ impl Options {
                     options.dashboard_port = Some(value.parse().context("invalid dashboard port")?)
                 }
                 "--shell" => options.shell = value,
-                #[cfg(all(feature = "machine", target_os = "linux"))]
-                "--machine-config" => {
-                    ensure!(
-                        options.machine_config.is_none(),
-                        "--machine-config specified twice"
-                    );
-                    options.machine_config = Some(value.into());
-                }
                 _ => bail!("unknown option {arg}; use --help"),
             }
         }
@@ -414,7 +393,7 @@ fn default_state() -> Result<PathBuf> {
         None => PathBuf::from(std::env::var_os("HOME").context("set HOME or pass --state PATH")?)
             .join(".local/share"),
     };
-    Ok(root.join("switchboard"))
+    Ok(root.join("switchshell"))
 }
 
 #[cfg(not(test))]
@@ -996,20 +975,13 @@ fn main() -> Result<()> {
     }
     #[cfg(target_os = "linux")]
     if let Some(mode @ ("install-service" | "uninstall-service")) = first.as_deref() {
-        ensure!(args.next().is_none(), "usage: switchboard {mode}");
+        ensure!(args.next().is_none(), "usage: switchshell {mode}");
         return linux_service::setup(mode == "install-service");
     }
     if matches!(first.as_deref(), Some("--version" | "-V")) {
-        ensure!(args.next().is_none(), "usage: switchboard --version");
+        ensure!(args.next().is_none(), "usage: switchshell --version");
         println!("{}", build_info::VERSION);
         return Ok(());
-    }
-    #[cfg(all(feature = "machine", target_os = "linux"))]
-    if first.as_deref() == Some("machine-install") {
-        const USAGE: &str = "usage: switchboard machine-install <absolute-ledger-dir>";
-        let directory = args.next().context(USAGE)?;
-        ensure!(args.next().is_none(), "{USAGE}");
-        return machine_member::install(std::path::Path::new(&directory));
     }
     if matches!(
         first.as_deref(),
@@ -1074,11 +1046,11 @@ fn main() -> Result<()> {
         let forget_name = first.as_deref() == Some("forget-name");
         let execute = first.as_deref() == Some("exec");
         let usage = if forget_name {
-            "usage: switchboard forget-name <computer>"
+            "usage: switchshell forget-name <computer>"
         } else if execute {
-            "usage: switchboard exec <computer> -- <program> [args...]"
+            "usage: switchshell exec <computer> -- <program> [args...]"
         } else {
-            "usage: switchboard connect <computer>"
+            "usage: switchshell connect <computer>"
         };
         let target = args.next().context(usage)?;
         let exec = if execute {
@@ -1136,13 +1108,6 @@ fn run_node(mut options: Options, lifetime: NodeLifetime, make_engine: NodeEngin
         !options.host_admin || rustix::process::geteuid().is_root(),
         "--host-admin requires root"
     );
-    #[cfg(all(feature = "machine", target_os = "linux"))]
-    if options.machine_config.is_some() {
-        ensure!(
-            !options.identity,
-            "--machine-config requires a running member"
-        );
-    }
     let secret = identity(&options)?;
     if options.identity {
         println!("{}", secret.public());
@@ -1159,19 +1124,12 @@ fn run_node(mut options: Options, lifetime: NodeLifetime, make_engine: NodeEngin
             "--host-admin requires a loopback dashboard address"
         );
     }
-    #[cfg(all(feature = "machine", target_os = "linux"))]
-    let machine_config = options
-        .machine_config
-        .as_deref()
-        .map(machine_member::load)
-        .transpose()
-        .context("load machine member configuration")?;
     let names = Arc::new(names::NameBindings::load(&options.state, node)?);
     let mut seeds: BTreeSet<PublicKey> = bootstrap.peers.iter().copied().collect();
     seeds.extend(options.peers.iter().copied());
     // A shared bootstrap may list every node, including this one.
     seeds.remove(&node);
-    let authority = Arc::new(switchboard::authority::Authority::new(
+    let authority = Arc::new(switchshell::authority::Authority::new(
         &options.state,
         node,
         seeds,
@@ -1206,11 +1164,6 @@ fn run_node(mut options: Options, lifetime: NodeLifetime, make_engine: NodeEngin
             }
         });
     }
-    #[cfg(all(feature = "machine", target_os = "linux"))]
-    let machine = machine_config
-        .map(|config| machine_member::Running::open(&runtime, &clock, tasks.clone(), config))
-        .transpose()
-        .context("start configured machine member")?;
     let alpns = vec![
         #[cfg(target_os = "linux")]
         remote_shell::REUSABLE_ALPN.to_vec(),
@@ -1220,12 +1173,6 @@ fn run_node(mut options: Options, lifetime: NodeLifetime, make_engine: NodeEngin
         sshshim::bridge::ALPN.to_vec(),
         sshshim::bridge::INFO_ALPN.to_vec(),
     ];
-    #[cfg(feature = "machine")]
-    let alpns = {
-        let mut alpns = alpns;
-        alpns.push(switchboard::machine::wire::ALPN.to_vec());
-        alpns
-    };
     let mut driver = IrohDriver::with_engine(
         tasks.with_label(TaskKind::Transport),
         clock.clone(),
@@ -1282,24 +1229,6 @@ fn run_node(mut options: Options, lifetime: NodeLifetime, make_engine: NodeEngin
     )
     .map_err(|error| anyhow::anyhow!("start distribution actors: {error:?}"))?;
     let driver = Arc::new(driver);
-    #[cfg(feature = "machine")]
-    let machine_client = Some(
-        switchboard::machine::Client::new(driver.endpoint(), clock.clone())
-            .map_err(|error| anyhow::anyhow!(error.detail))?,
-    );
-    #[cfg(feature = "machine")]
-    let machine_transport = switchboard::machine::Server::new(
-        driver.clone(),
-        Arc::clone(&authority),
-        clock.clone(),
-        tasks.with_label(TaskKind::Transport),
-    );
-    #[cfg(all(feature = "machine", target_os = "linux"))]
-    let machine_transport = if let Some(member) = &machine {
-        machine_transport.with_member(member.control())
-    } else {
-        machine_transport
-    };
     let completion = ActorCompletion::new();
     let (effects, effect_requests) = tokio::sync::mpsc::unbounded_channel();
     let owner = runtime
@@ -1317,33 +1246,6 @@ fn run_node(mut options: Options, lifetime: NodeLifetime, make_engine: NodeEngin
         access.clone(),
     );
     let (observability_view, observability_pages, script_url) = observability_view::registration();
-    #[cfg(feature = "machine")]
-    let browser_auth = observability.browser_auth();
-    #[cfg(feature = "machine")]
-    let machine_controls = dashboard::DashboardPlugin::new(switchboard::machine_control::routes(
-        browser_auth.clone(),
-        machine_client,
-        clock.clone(),
-        relay.clone(),
-    ));
-    #[cfg(feature = "machine")]
-    let resources_page = Some({
-        let names = Arc::clone(&names);
-        let admitted = access.snapshot().admitted();
-        switchboard::machine_control::resources_plugin(browser_auth.clone(), move || {
-            let mut members: Vec<_> = names
-                .pinned()
-                .into_iter()
-                .map(|(name, node)| (Some(name), node))
-                .collect();
-            members.extend(admitted.iter().copied().map(|node| (None, node)));
-            // Prefer the persisted alias for each ID over its unnamed entry.
-            members.sort_by(|a, b| a.1.cmp(&b.1).then(b.0.is_some().cmp(&a.0.is_some())));
-            members.dedup_by_key(|member| member.1);
-            members.sort_unstable();
-            members
-        })
-    });
     let dashboard_bind = std::net::SocketAddr::new(
         bootstrap.dashboard.bind.ip(),
         options
@@ -1500,13 +1402,6 @@ fn run_node(mut options: Options, lifetime: NodeLifetime, make_engine: NodeEngin
         },
     );
     let plugins = vec![observability_pages, observability.plugin(dashboard_bind)];
-    #[cfg(feature = "machine")]
-    let plugins = {
-        let mut plugins = plugins;
-        plugins.push(machine_controls);
-        plugins.extend(resources_page);
-        plugins
-    };
     let server = dashboard.http_server_with_plugins(plugins);
     let perf_runtime = runtime.clone();
     let terminal = TerminalObservation {
@@ -1514,17 +1409,11 @@ fn run_node(mut options: Options, lifetime: NodeLifetime, make_engine: NodeEngin
         owner,
         result: None,
     };
-    #[cfg(all(feature = "machine", target_os = "linux"))]
-    let machine_configured = machine.is_some();
     tasks.with_label(TaskKind::Node).spawn(async move {
         let mut terminal = terminal;
         tokio::pin!(server);
         let remote_shells = shell_service.run();
         tokio::pin!(remote_shells);
-        #[cfg(feature = "machine")]
-        let machine_sessions = Arc::new(machine_transport).run();
-        #[cfg(feature = "machine")]
-        tokio::pin!(machine_sessions);
         let result = async {
             let address = tokio::select! {
                 address = dashboard.wait_until_ready() => address?,
@@ -1539,37 +1428,18 @@ fn run_node(mut options: Options, lifetime: NodeLifetime, make_engine: NodeEngin
                 access.snapshot().admitted().len(),
                 peer_map.len(),
             );
-            #[cfg(all(feature = "machine", target_os = "linux"))]
-            {
-                let machine_status = if machine_configured {
-                    "enabled"
-                } else {
-                    "unsupported (not configured)"
-                };
-                println!("Machine backend: {machine_status}");
-            }
             #[cfg(unix)]
             match local_control::socket_path() {
                 Ok(path) => println!("Control: {}", path.display()),
                 Err(error) => println!("Control: unavailable ({error:#})"),
             }
             lifetime.ready()?;
-            let node = async {
-                tokio::select! {
-                    result = lifetime.stopped() => result,
-                    result = drive_peers(&driver, &runtime, owner, effect_requests, telemetry_wake, &observability, PeerSource { access: access.clone(), relay: relay.clone() }) => result,
-                    result = &mut remote_shells => result.context("shell session service stopped"),
-                    _ = &mut server => bail!("dashboard stopped unexpectedly"),
-                }
-            };
-            #[cfg(feature = "machine")]
-            let node = async {
-                tokio::select! {
-                    result = node => result,
-                    _ = &mut machine_sessions => bail!("machine transport stopped"),
-                }
-            };
-            node.await
+            tokio::select! {
+                result = lifetime.stopped() => result,
+                result = drive_peers(&driver, &runtime, owner, effect_requests, telemetry_wake, &observability, PeerSource { access: access.clone(), relay: relay.clone() }) => result,
+                result = &mut remote_shells => result.context("shell session service stopped"),
+                _ = &mut server => bail!("dashboard stopped unexpectedly"),
+            }
         }.await;
         dashboard.shutdown();
         driver.close().await;
@@ -1586,15 +1456,6 @@ fn run_node(mut options: Options, lifetime: NodeLifetime, make_engine: NodeEngin
         _ => None,
     };
     let result = completion.wait().map_err(anyhow::Error::msg);
-    #[cfg(all(feature = "machine", target_os = "linux"))]
-    let result = match (
-        result,
-        machine.map(machine_member::Running::shutdown).transpose(),
-    ) {
-        (result, Ok(_)) => result,
-        (Ok(()), Err(error)) => Err(error),
-        (Err(error), Err(shutdown)) => Err(error.context(format!("{shutdown:#}"))),
-    };
     drop(engine);
     result
 }

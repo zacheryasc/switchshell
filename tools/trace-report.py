@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turn SWITCHBOARD_TRACE JSONL files into a readable terminal/HTML report.
+"""Turn SWITCHSHELL_TRACE JSONL files into a readable terminal/HTML report.
 
 Schema 2 requires a successful reliable footer and validates referenced client
 and operator metrics sidecars. Footer byte totals survive bounded-queue loss;
@@ -2796,7 +2796,7 @@ control RTT by wall clock.</p>
         )
     elif has_pauses:
         intro = (
-            "Client frame boundaries from <code>SWITCHBOARD_TRACE</code>. Phases split "
+            "Client frame boundaries from <code>SWITCHSHELL_TRACE</code>. Phases split "
             "startup, readiness, first byte, payload, and exit. A <b>pause</b> is a gap "
             f"in the measured direction of ≥{pause_ms:g} ms after the previous write. "
             "Flow rate removes those gaps; wall rate keeps them. Round trips pair one "
@@ -2805,7 +2805,7 @@ control RTT by wall clock.</p>
         )
     else:
         intro = (
-            "Client frame boundaries from <code>SWITCHBOARD_TRACE</code>. Phases split "
+            "Client frame boundaries from <code>SWITCHSHELL_TRACE</code>. Phases split "
             "startup, readiness, first byte, payload, and exit. The detailed trace has "
             f"no pauses ≥{pause_ms:g} ms, so its rate needs no pause adjustment. "
             "Round trips pair one input frame with the next output chunk and only "
@@ -2814,9 +2814,9 @@ control RTT by wall clock.</p>
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Switchboard trace report</title><style>{CSS}</style></head>
+<title>Switchshell trace report</title><style>{CSS}</style></head>
 <body><main>
-<h1>Switchboard trace report</h1>
+<h1>Switchshell trace report</h1>
 <p>{intro}</p>
 <p class="small">Detailed trace: {html.escape(detail_label)}</p>
 {sweep_html}

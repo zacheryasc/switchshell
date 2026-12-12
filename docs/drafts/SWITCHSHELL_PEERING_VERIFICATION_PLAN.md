@@ -1,25 +1,25 @@
-# Switchboard Distributed Peering — Formal Verification Plan
+# Switchshell Distributed Peering — Formal Verification Plan
 
 > Implementation note: this plan is implemented on `distributed-peering` as
 > model-oracle conformance, not a mechanized refinement proof. The production
 > lifecycle seam is closed (G1a/G19) and the mutation gate remains nightly;
 > trace and record-map differentials are gated. Mechanized refinement (G1b)
-> is outside Track E. The evidence ledger is `apps/switchboard/verification/peering/obligations.md`; the
+> is outside Track E. The evidence ledger is `verification/peering/obligations.md`; the
 > architecture and findings resolutions are in
-> `apps/switchboard/verification/peering/VERIFICATION_SPEC.md`, and the
-> maintained gap register is `apps/switchboard/verification/peering/GAP_REGISTER.md`.
+> `verification/peering/VERIFICATION_SPEC.md`, and the
+> maintained gap register is `verification/peering/GAP_REGISTER.md`.
 
 | Field | Value |
 |---|---|
-| Status | Model, bounded evidence, and production-seam conformance implemented on `distributed-peering`; G1b mechanized refinement outside Track E; G20 nightly mutation gate. Evidence in `apps/switchboard/verification/peering/obligations.md` |
+| Status | Model, bounded evidence, and production-seam conformance implemented on `distributed-peering`; G1b mechanized refinement outside Track E; G20 nightly mutation gate. Evidence in `verification/peering/obligations.md` |
 | Target branch | `distributed-peering` |
-| Verified snapshot | `674c3f2` (`test(switchboard): cover local-authority security boundaries`) |
-| Source spec | `apps/switchboard/DISTRIBUTED_PEERING_SPEC.md` at `7cd893c` |
+| Verified snapshot | `674c3f2` (`test(switchshell): cover local-authority security boundaries`) |
+| Source spec | `docs/DISTRIBUTED_PEERING_SPEC.md` at `7cd893c` |
 | Authored | 2026-12-11 on `development`; move/cherry-pick this file to the branch when implementation starts |
 | Verification style | Actor-core pattern: executable Lean model, universal theorems, finite BFS closure, Rust adapters, fuzz, coverage, obligation ledger |
 
 This document is the working plan for model-based verification of the new
-Switchboard peering protocol. It is intentionally explicit about what the
+Switchshell peering protocol. It is intentionally explicit about what the
 current Rust code does, what the Lean model will prove, and where the two do
 not yet agree.
 
@@ -27,7 +27,7 @@ not yet agree.
 
 1. Do phase 0 first: freeze the inventory and resolve or record the findings in
    section 10.
-2. Add the model under `apps/switchboard/verification/peering/` with its own
+2. Add the model under `verification/peering/` with its own
    `lean-toolchain`, build scripts, and case files. Do not replace the existing
    `SessionAuthority.lean` / `FileCopy.lean` gate.
 3. Treat the guarantee IDs in section 5 as the contract. A row is closed only
@@ -46,7 +46,6 @@ ACL.
 | `shell` | `connect`, `exec` | Process creation as the daemon user; root when the member runs `--host-admin` |
 | `copy` | `cp` upload/download | Arbitrary user-file read/write; no process |
 | `telemetry` | live pulls and wire samples | Read telemetry; no process |
-| `machine` | resource create/exec/terminate | Process creation through the machine backend |
 
 Authority facts verified in code:
 
@@ -57,7 +56,7 @@ Authority facts verified in code:
   capabilities; the node removes itself from seeds at load.
 - `bootstrap.json` v2 has no operator key. Its `peers` list is seeds only.
 - `Describe` requires admission only. Shell/exec and copy check capability per
-  stream/request before the effect. Telemetry and machine check capability when
+  stream/request before the effect. Telemetry checks capability when
   the connection is accepted and install a revocation watcher.
 - Revocation closes the whole connection if any previously held capability is
   removed or admission is lost. Connection closure cancels every stream it
@@ -74,7 +73,7 @@ In scope:
 - ACL load, validation, grant, revoke, drop, durable commit, restart.
 - Admission, dial set, transport allow-list refresh.
 - Per-stream/request capability enforcement for shell/exec and copy.
-- Per-connection capability admission plus revocation for telemetry and machine.
+- Per-connection capability admission plus revocation for telemetry.
 - Revocation/cancellation and no-replay.
 - Signed record validation, merge, dissemination, cache, bounds.
 - Names/status as non-authoritative hints.
@@ -100,7 +99,7 @@ theorems, finite abstraction with BFS closure, shared case replay, Rust
 adapters, deterministic fuzz, coverage, and an obligation ledger.
 
 ```
-apps/switchboard/verification/peering/
+verification/peering/
   CONTRACT.md              scope, assumptions, guarantees
   VERIFICATION_SPEC.md     architecture, inventory, adapter contract, gaps
   ORACLE.md                case language, observations, comparison rules
@@ -138,7 +137,7 @@ abstract boolean, so no rewrite is required).
 ## 4. State and transitions
 
 ```lean
-inductive Cap | shell | copy | telemetry | machine
+inductive Cap | shell | copy | telemetry
 
 structure Grant where
   caps  : Finset Cap
@@ -176,7 +175,7 @@ Effect gates:
 def streamAuthorized (s) (requester target) (cap) : Prop :=
   target = s.acl.node ∧ s.acl.allows requester cap
 
--- telemetry/machine: checked when the connection is accepted;
+-- telemetry: checked when the connection is accepted;
 -- aclChange closes the connection if a held capability disappears
 def connAuthorized (s) (requester) (cap) : Prop :=
   s.acl.allows requester cap
@@ -193,10 +192,10 @@ session's own sealed-empty boundary. This mirrors the current code.
 | ID | Guarantee |
 |---|---|
 | `AUTH-DENY` | Absent grant, absent capability, or blocked key implies no effect. |
-| `AUTH-EXACT` | Any process/file/telemetry/machine effect implies the local ACL granted that exact capability at the authorizing event. |
+| `AUTH-EXACT` | Any process/file/telemetry effect implies the local ACL granted that exact capability at the authorizing event. |
 | `AUTH-ORTH` | A grant of capability X never enables capability Y. |
 | `AUTH-ADMIT` | Admission permits transport and `Describe` only; it confers no capability. |
-| `AUTH-TARGET` | A shell/copy/machine request is authorized only when its target equals the receiving node. |
+| `AUTH-TARGET` | A shell/copy request is authorized only when its target equals the receiving node. |
 | `AUTH-NODELEG` | Authority on B is only B's grant to the requester; A's grant to B does not transfer authority; no proxy path exists. |
 | `AUTH-LOCAL` | Only same-user local control events mutate grants, blocked, or seeds. Peer records, names, labels, status, and seeds never change `allows`. |
 | `AUTH-SELF` | A node cannot grant or drop itself; a valid ACL cannot contain a self grant or self block. |
@@ -210,13 +209,12 @@ session's own sealed-empty boundary. This mirrors the current code.
 | ID | Guarantee |
 |---|---|
 | `AUTH-PERSTREAM` | Shell/exec and copy re-check the authenticated key, target, and capability at each stream's dispatch point. A sibling stream or connection possession cannot confer a capability. |
-| `AUTH-CONNGATE` | A telemetry or machine connection is accepted only when the capability is present; a watcher closes it if any held capability is later removed or admission is lost. No request is serviced after close. |
+| `AUTH-CONNGATE` | A telemetry connection is accepted only when the capability is present; a watcher closes it if any held capability is later removed or admission is lost. No request is serviced after close. |
 | `AUTH-REVOKE` | After revoke/drop removes `(key, cap)`, no new effect for that pair starts. Matching live streams are canceled; the implementation closes the whole connection, which is a safe over-approximation of per-session cancellation. |
 | `AUTH-INFLIGHT` | An effect already in progress may complete; cancellation cannot undo it. The guarantee is no new start, no replay, and no post-cancel success claim. |
-| `AUTH-NOREPLAY` | Reconnect, revoke, transport failure, and restart never replay a command, file operation, or machine action. |
+| `AUTH-NOREPLAY` | Reconnect, revoke, transport failure, and restart never replay a command or file operation. |
 | `AUTH-COPYSCOPE` | `copy` denial occurs before any file operation; no process is created. |
 | `AUTH-TELEMETRY` | Telemetry serving requires `telemetry`, binds the stream's node to the authenticated key, and never exposes ACL, blocked, or names. |
-| `AUTH-MACHINE` | Machine create/exec/terminate requires `machine`; the member target check is enforced before dispatch. |
 
 ### 5.3 Sessions and effects (reuse, generalized)
 
@@ -269,7 +267,6 @@ session's own sealed-empty boundary. This mirrors the current code.
 | Shell/exec gate | `remote_shell.rs::request` | `Authority.streamAuthorized` | partial (`granted` predicate only) |
 | Copy gate | `file_copy.rs::serve` | `Copy` | partial (`authorized` boolean only) |
 | Telemetry gate | `telemetry_access.rs::serve` | `Authority.connAuthorized` | unmodeled |
-| Machine gate | `machine/server.rs::run` | `Authority.connAuthorized` | unmodeled |
 | Revocation | `access.rs::spawn_revocation_watch` | `Revocation` | unmodeled |
 | Peer records | `peer_record.rs` | `Merge` | unmodeled |
 | Peer dissemination | `peer_record_actor.rs` | `Merge`, `Bounds` | unmodeled |
@@ -299,13 +296,12 @@ evidence does not exist yet; "partial" means some Rust evidence exists.
 | `AUTH-RESTART` | `restart_loads_disk` | B, O | `grants_survive_restart...`, `foreign_or_corrupt...` | corrupt files | partial |
 | `AUTH-BOUND` | `acl_bound_inv` | B | boundary tests | flood | gap F4 (runtime mutation) |
 | `AUTH-PERSTREAM` | `stream_gate` | B, O | multi-stream matrix | schedule fuzz | planned |
-| `AUTH-CONNGATE` | `conn_gate`, `watch_closes` | B, O | telemetry/machine denial | schedule fuzz | planned |
+| `AUTH-CONNGATE` | `conn_gate`, `watch_closes` | B, O | telemetry denial | schedule fuzz | planned |
 | `AUTH-REVOKE` | `revoke_no_new_effect` | B, O | `revoking_a_capability_closes...`, `dropping_admission...` | revoke races | partial: tests exist |
 | `AUTH-INFLIGHT` | `inflight_may_finish` | B | in-flight revoke | schedule fuzz | planned |
 | `AUTH-NOREPLAY` | `no_replay` | B | reconnect tests | fleet | partial (`SessionAuthority`) |
 | `AUTH-COPYSCOPE` | `copy_gate_before_effect` | B, O | copy denial | copy IR | planned |
 | `AUTH-TELEMETRY` | `telemetry_gate` | B, O | cap and leak scan | frame IR | planned |
-| `AUTH-MACHINE` | `machine_gate` | B, O | machine denial | fleet | planned |
 | `SESS-*` | `SessionAuthority` | B, O | session tests | schedule fuzz | partial: `granted` only, no revoke/cancel |
 | `COPY-PUBLISH` | `FileCopy` | B, O | copy tests | copy IR | existing model |
 | `MAP-VERIFY` | `merge_invalid_noop` | B, O | `signature_roundtrip...` | record IR | partial |
@@ -377,8 +373,6 @@ evidence does not exist yet; "partial" means some Rust evidence exists.
 - `file_copy.rs`: capability denial before file effect, publish ordering,
   unknown outcome.
 - `telemetry_access.rs`: capability denial, source binding, ACL leak scan.
-- `machine/server.rs`: capability denial before action, member-target check,
-  revocation.
 - `bootstrap.rs`, `names.rs`, `local_control.rs`, `main.rs`: admission, dial
   set, fixed per-user endpoint, no remote ACL path.
 
@@ -446,15 +440,15 @@ Rules:
 
 ```sh
 cargo fmt --check
-cargo clippy -p switchboard -p distribution --all-targets
-cargo nextest run --locked -p switchboard -p distribution
-cargo xtask check-switchboard-session
-apps/switchboard/verification/peering/check.sh
-CHECK_BOUNDS=2,4,1,2,1 CHECK_DIFF=1 apps/switchboard/verification/peering/check-bfs.sh
-cargo test --locked -p switchboard --test peering_oracle
-cargo test --locked -p switchboard --test peering_generated
-FUZZ_ROUNDS=4 apps/switchboard/verification/peering/fuzz.sh
-apps/switchboard/verification/peering/coverage.sh
+cargo clippy -p switchshell --all-targets
+cargo nextest run --locked -p switchshell
+cargo xtask check-switchshell-session
+verification/peering/check.sh
+CHECK_BOUNDS=2,4,1,2,1 CHECK_DIFF=1 verification/peering/check-bfs.sh
+cargo test --locked -p switchshell --test peering_oracle
+cargo test --locked -p switchshell --test peering_generated
+FUZZ_ROUNDS=4 verification/peering/fuzz.sh
+verification/peering/coverage.sh
 ```
 
 Nightly: larger BFS bounds, long fuzz campaign, native fleet matrix, retained
@@ -490,12 +484,12 @@ is claimed.
 | F6 | Revocation closes the whole connection, while `OP-6` says cancel matching sessions. Over-approximation is safe but broader. | `AUTH-REVOKE` | Align contract wording or refine to per-session cancellation. |
 | F7 | `BOOT-5` requires sorted seeds; `bootstrap.rs` checks uniqueness and the 64 cap but not sort order. | `AUTH-RESTART` | Enforce sorted or relax the requirement. |
 | F8 | ACL `caps`/`blocked` are deserialized into `BTreeSet`, so unsorted/duplicate JSON is silently normalized rather than rejected. | `AUTH-RESTART` | State canonicalization explicitly or validate. |
-| F9 | `PeerAllowList::open()` retains an open-admission mode (`from_file()` retains a legacy file-backed closed allow-list); production Switchboard uses `closed()` plus the ACL, but spec `AUTH-5` says no open mode may exist. | `AUTH-ADMIT` | Remove/gate the open mode or classify it as test-only. |
+| F9 | `PeerAllowList::open()` retains an open-admission mode (`from_file()` retains a legacy file-backed closed allow-list); production Switchshell uses `closed()` plus the ACL, but spec `AUTH-5` says no open mode may exist. | `AUTH-ADMIT` | Remove/gate the open mode or classify it as test-only. |
 | F10 | `PeerRecordStore::insert_local` is unconditional; `SetLocal` can regress the self revision, and startup uses `wrapping_add(1)` (a `u64::MAX` self revision wraps to 1). | `MAP-SELF` | Make self insert monotone; use a checked/saturating successor. |
 | F11 | Spec `MAP-3` specifies a canonical record hash tie-break; the code compares signature bytes. | `MAP-ORDER` | Pin the contract to signature bytes or change the code. |
 | F12 | Spec §12.1 says `FileCopy.lean` needs an operator-to-capability change; the model already uses an abstract `authorized` boolean. `SessionAuthority.lean` is only partially generalized (grant predicate added; no revoke/cancel transition). | `SESS-*`, `COPY-PUBLISH` | Correct the spec's verification section; extend the session model. |
 | F13 | A hand-edited `access.json` can put the local node in `blocked`; load accepts it (only peers/blocked overlap is rejected), while `AUTH-SELF` says a node cannot drop itself. | `AUTH-SELF` | Reject self-block at load or state that only the CLI forbids it. |
-| F14 | Telemetry and machine check capability at connection accept, not per request; spec `AUTH-8` says per stream/request. The watcher closes on revocation, so the safety effect holds, but the enforcement point differs. | `AUTH-CONNGATE` | Align the spec wording or re-check per request. |
+| F14 | Telemetry checks capability at connection accept, not per request; spec `AUTH-8` says per stream/request. The watcher closes on revocation, so the safety effect holds, but the enforcement point differs. | `AUTH-CONNGATE` | Align the spec wording or re-check per request. |
 | F15 | The copy path acquires a copy slot before the capability check, so a denied request briefly consumes capacity. | `AUTH-COPYSCOPE` | No authority issue; check capability first for cleanliness. |
 | F16 | At the actor level, snapshots are bounded by record count (256), not by the 64 KiB byte ceiling; no decoded byte check is present and a transport-level cap was not established in this review. `BATCH=16` on send does not bound a malicious receive. | `MAP-BOUND` | Enforce a decoded byte ceiling or document count-only. |
 | F17 | `PeerRecordGossip.from` is payload data, not authenticated transport identity; it drives rate limiting and the announce `except` set, so an admitted peer can claim arbitrary senders. | `MAP-BOUND` | Bind `from` to the authenticated sender or rate-limit by connection. |
@@ -508,7 +502,6 @@ Additional verified notes:
 - `Describe` is admission-only in both spec and code.
 - Network `Frame::Admin` is not handled; admin is local-only.
 - `copy` re-checks target inside `file_copy::serve`.
-- `machine` checks `request.key.member` before dispatch.
 
 ## 10. Non-claims
 
@@ -525,7 +518,7 @@ Additional verified notes:
 ## 11. Definition of done
 
 - `CONTRACT.md`, `VERIFICATION_SPEC.md`, `ORACLE.md`, `obligations.md`, and
-  `COVERAGE.md` exist under `apps/switchboard/verification/peering/`.
+  `COVERAGE.md` exist under `verification/peering/`.
 - Every guarantee row in section 5 has Lean evidence and an oracle/adapter/fuzz
   mapping; every row is `proved`, `checked`, or explicitly `boundary`.
 - `check.sh`, `check-bfs.sh`, `fuzz.sh`, `coverage.sh`, and the Rust oracle and
@@ -539,33 +532,32 @@ Additional verified notes:
 
 | Area | Files |
 |---|---|
-| Spec | `apps/switchboard/DISTRIBUTED_PEERING_SPEC.md` |
-| ACL and revocation | `apps/switchboard/src/access.rs` |
-| Local admin | `apps/switchboard/src/admin.rs`, `apps/switchboard/src/local_control.rs` |
-| Shell/exec gate | `apps/switchboard/src/remote_shell.rs` |
-| Copy gate | `apps/switchboard/src/file_copy.rs` |
-| Telemetry gate | `apps/switchboard/src/telemetry_access.rs` |
-| Machine gate | `apps/switchboard/src/machine/server.rs` |
-| Admission and startup | `apps/switchboard/src/main.rs`, `apps/switchboard/src/bootstrap.rs`, `crates/distribution/src/peer_auth.rs` |
-| Records | `crates/distribution/src/peer_record.rs`, `crates/distribution/src/peer_record_actor.rs`, `apps/switchboard/src/peer_store.rs` |
-| Names | `apps/switchboard/src/names.rs` |
-| Existing models | `apps/switchboard/verification/SessionAuthority.lean`, `apps/switchboard/verification/FileCopy.lean` |
-| Existing gate | `xtask` `check-switchboard-session` |
+| Spec | `docs/DISTRIBUTED_PEERING_SPEC.md` |
+| ACL and revocation | `src/access.rs` |
+| Local admin | `src/admin.rs`, `src/local_control.rs` |
+| Shell/exec gate | `src/remote_shell.rs` |
+| Copy gate | `src/file_copy.rs` |
+| Telemetry gate | `src/telemetry_access.rs` |
+| Admission and startup | `src/main.rs`, `src/bootstrap.rs`, `deps/swactor/crates/distribution/src/peer_auth.rs` |
+| Records | `deps/swactor/crates/distribution/src/peer_record.rs`, `deps/swactor/crates/distribution/src/peer_record_actor.rs`, `src/peer_store.rs` |
+| Names | `src/names.rs` |
+| Existing models | `verification/SessionAuthority.lean`, `verification/FileCopy.lean` |
+| Existing gate | `xtask` `check-switchshell-session` |
 
 ## Appendix B — Commands
 
 ```sh
-# Existing switchboard model gate
-cargo xtask check-switchboard-session
+# Existing switchshell model gate
+cargo xtask check-switchshell-session
 
 # Planned peering model
-apps/switchboard/verification/peering/check.sh
-CHECK_BOUNDS=2,4,1,2,1 CHECK_DIFF=1 apps/switchboard/verification/peering/check-bfs.sh
-FUZZ_ROUNDS=4 apps/switchboard/verification/peering/fuzz.sh
-apps/switchboard/verification/peering/coverage.sh
+verification/peering/check.sh
+CHECK_BOUNDS=2,4,1,2,1 CHECK_DIFF=1 verification/peering/check-bfs.sh
+FUZZ_ROUNDS=4 verification/peering/fuzz.sh
+verification/peering/coverage.sh
 
 # Rust evidence
-cargo nextest run --locked -p switchboard -p distribution
-cargo test --locked -p switchboard --test peering_oracle
-cargo test --locked -p switchboard --test peering_generated
+cargo nextest run --locked -p switchshell
+cargo test --locked -p switchshell --test peering_oracle
+cargo test --locked -p switchshell --test peering_generated
 ```

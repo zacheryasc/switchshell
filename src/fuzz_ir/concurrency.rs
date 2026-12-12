@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use iroh::{Endpoint, EndpointAddr, PublicKey, RelayMode, SecretKey};
 use swactor_engine::{Engine, TokioBackend, TokioConfig};
-use switchboard::access::{Access, Capability};
+use switchshell::access::{Access, Capability};
 
 macro_rules! concurrent_test {
     ($workers:expr, |$tasks:ident| $body:block) => {{

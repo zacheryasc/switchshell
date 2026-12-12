@@ -9,7 +9,7 @@ use std::fs;
 use crate::fuzz_ir::support::Random;
 use iroh::SecretKey;
 use serde::{Deserialize, Serialize};
-use switchboard::access::{Access, Capability, MAX_LABEL, MAX_PEERS};
+use switchshell::access::{Access, Capability, MAX_LABEL, MAX_PEERS};
 
 const SELF: u8 = 9;
 const MAX_OPS: usize = 1024;
@@ -72,9 +72,6 @@ fn caps(mask: u8) -> BTreeSet<Capability> {
     }
     if mask & 4 != 0 {
         set.insert(Capability::Telemetry);
-    }
-    if mask & 8 != 0 {
-        set.insert(Capability::Machine);
     }
     set
 }
@@ -214,7 +211,7 @@ pub fn seeds() -> Vec<Case> {
                 Op::Load,
                 Op::Grant {
                     peer: SELF,
-                    caps: 15,
+                    caps: 7,
                     label: 0,
                 },
                 Op::Drop { peer: SELF },
@@ -233,12 +230,12 @@ pub fn generate(seed: u64, count: usize) -> Vec<Case> {
                 ops.push(match random.below(12) {
                     0 => Op::Grant {
                         peer: (1 + random.below(3)) as u8,
-                        caps: random.below(16) as u8,
+                        caps: random.below(8) as u8,
                         label: random.below(5) as u8,
                     },
                     1 => Op::Revoke {
                         peer: (1 + random.below(3)) as u8,
-                        caps: random.below(16) as u8,
+                        caps: random.below(8) as u8,
                     },
                     2 => Op::Revoke {
                         peer: (1 + random.below(3)) as u8,

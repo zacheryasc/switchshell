@@ -77,9 +77,9 @@ fn prepare_session_key() -> Result<Option<bridge::SessionKey>, PlanError> {
         .map_err(|error| PlanError::Other(format!("session key: {error}")))
 }
 
-/// `proxy` is a `switchboard` subcommand. Role links (`bin/ssh`) are hardlinks
+/// `proxy` is a `switchshell` subcommand. Role links (`bin/ssh`) are hardlinks
 /// to the same image but dispatch by `argv[0]`, so the proxy command must name
-/// the sibling `switchboard` image rather than the role link that invoked us.
+/// the sibling `switchshell` image rather than the role link that invoked us.
 #[cfg(not(test))]
 fn proxy_shim() -> Result<PathBuf, PlanError> {
     let current = std::env::current_exe().map_err(|_| PlanError::Recursion)?;
@@ -90,10 +90,10 @@ fn proxy_shim() -> Result<PathBuf, PlanError> {
 /// hidden `proxy` subcommand: invoking itself would parse `proxy` as a remote
 /// destination and recurse.
 fn proxy_shim_from(current: &Path) -> Result<PathBuf, PlanError> {
-    if current.file_name() == Some(OsStr::new(&role_program("switchboard"))) {
+    if current.file_name() == Some(OsStr::new(&role_program("switchshell"))) {
         return Ok(current.to_path_buf());
     }
-    let sibling = current.with_file_name(role_program("switchboard"));
+    let sibling = current.with_file_name(role_program("switchshell"));
     if sibling.is_file() {
         return Ok(sibling);
     }
@@ -405,8 +405,8 @@ mod tests {
         rewrite_argv_with(
             plan,
             Path::new("/opt/openssh/bin/ssh"),
-            Path::new("/home/u/.local/share/switchboard/bin/ssh"),
-            Path::new("/home/u/.local/share/switchboard/ssh/known_hosts.managed"),
+            Path::new("/home/u/.local/share/switchshell/bin/ssh"),
+            Path::new("/home/u/.local/share/switchshell/ssh/known_hosts.managed"),
         )
         .unwrap()
         .into_iter()
@@ -415,16 +415,16 @@ mod tests {
     }
 
     #[test]
-    fn standalone_role_link_without_a_switchboard_sibling_is_recursion() {
+    fn standalone_role_link_without_a_switchshell_sibling_is_recursion() {
         let directory = tempfile::TempDir::new().unwrap();
-        let switchboard = directory.path().join(role_program("switchboard"));
+        let switchshell = directory.path().join(role_program("switchshell"));
         let role = directory.path().join(role_program("ssh"));
         std::fs::write(&role, b"same image").unwrap();
         assert!(matches!(proxy_shim_from(&role), Err(PlanError::Recursion)));
 
-        std::fs::write(&switchboard, b"same image").unwrap();
-        assert_eq!(proxy_shim_from(&role).unwrap(), switchboard);
-        assert_eq!(proxy_shim_from(&switchboard).unwrap(), switchboard);
+        std::fs::write(&switchshell, b"same image").unwrap();
+        assert_eq!(proxy_shim_from(&role).unwrap(), switchshell);
+        assert_eq!(proxy_shim_from(&switchshell).unwrap(), switchshell);
     }
 
     #[test]
@@ -440,9 +440,9 @@ mod tests {
             [
                 "/opt/openssh/bin/ssh",
                 "-o",
-                "ProxyCommand=/home/u/.local/share/switchboard/bin/ssh proxy --target laptop",
+                "ProxyCommand=/home/u/.local/share/switchshell/bin/ssh proxy --target laptop",
                 "-o",
-                "UserKnownHostsFile=/home/u/.local/share/switchboard/ssh/known_hosts.managed /home/u/.ssh/known_hosts",
+                "UserKnownHostsFile=/home/u/.local/share/switchshell/ssh/known_hosts.managed /home/u/.ssh/known_hosts",
                 "-v",
                 "--",
                 "laptop",
@@ -467,9 +467,9 @@ mod tests {
             &[
                 "/opt/openssh/bin/ssh",
                 "-o",
-                "ProxyCommand=/home/u/.local/share/switchboard/bin/ssh proxy --target laptop",
+                "ProxyCommand=/home/u/.local/share/switchshell/bin/ssh proxy --target laptop",
                 "-o",
-                "UserKnownHostsFile=/home/u/.local/share/switchboard/ssh/known_hosts.managed /home/u/.ssh/known_hosts",
+                "UserKnownHostsFile=/home/u/.local/share/switchshell/ssh/known_hosts.managed /home/u/.ssh/known_hosts",
             ]
         );
         assert_eq!(&argv[5..], ["-r", "local", "user@[2001:db8::1]:/tmp/dir"]);
@@ -486,7 +486,7 @@ mod tests {
         let argv: Vec<String> = rewrite_argv_with_identity(
             &plan,
             Path::new("/opt/openssh/bin/ssh"),
-            Path::new("/shim/switchboard"),
+            Path::new("/shim/switchshell"),
             Path::new("/managed"),
             Some(Path::new("/state/ssh/session/abc")),
         )
@@ -520,7 +520,7 @@ mod tests {
         let argv = rewritten(&plan);
         assert_eq!(
             argv[2],
-            format!("ProxyCommand=/home/u/.local/share/switchboard/bin/ssh proxy --target {key}")
+            format!("ProxyCommand=/home/u/.local/share/switchshell/bin/ssh proxy --target {key}")
         );
     }
 
@@ -552,7 +552,7 @@ mod tests {
                 rewrite_argv_with(
                     &plan,
                     Path::new(role.program()),
-                    Path::new("/shim/switchboard"),
+                    Path::new("/shim/switchshell"),
                     Path::new("/managed"),
                 ),
                 Err(PlanError::Other(_))

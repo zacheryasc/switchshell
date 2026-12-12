@@ -1,3 +1,3 @@
 @echo off
-"%~dp0switchboard.exe" uninstall-service
+"%~dp0switchshell.exe" uninstall-service
 if errorlevel 1 pause

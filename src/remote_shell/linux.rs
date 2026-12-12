@@ -59,10 +59,10 @@ impl NativeSession {
         size: Option<TerminalSize>,
     ) -> Result<Self> {
         let helper = std::env::current_exe()
-            .context("locate Switchboard namespace helper")?
+            .context("locate Switchshell namespace helper")?
             .into_os_string()
             .into_string()
-            .map_err(|_| anyhow!("Switchboard helper path must be UTF-8"))?;
+            .map_err(|_| anyhow!("Switchshell helper path must be UTF-8"))?;
         let launch = Launch {
             command: spec.command,
             args: spec.args,

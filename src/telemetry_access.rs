@@ -1,4 +1,4 @@
-//! Switchboard's operator/member policy; generic telemetry carries claims, not authority.
+//! Switchshell's operator/member policy; generic telemetry carries claims, not authority.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -21,8 +21,8 @@ use telemetry::{
 };
 use tokio::sync::{Semaphore, watch};
 
-use switchboard::access::Capability;
-use switchboard::authority::Authority;
+use switchshell::access::Capability;
+use switchshell::authority::Authority;
 
 #[cfg(not(test))]
 pub const MAX_COLLECTORS: usize = 32;
@@ -112,7 +112,7 @@ pub fn serve(
         }
         .await;
         if let Err(error) = result {
-            eprintln!("Switchboard telemetry request: {error:#}");
+            eprintln!("Switchshell telemetry request: {error:#}");
         }
         connection.close(0u32.into(), b"telemetry subscription ended");
     });
@@ -199,7 +199,7 @@ pub fn collect(
     tasks.spawn(async move {
         let expected = peer.id.to_string();
         let mut cursor = None;
-        // Retry authorization comes from Switchboard's existing typed lifecycle
+        // Retry authorization comes from Switchshell's existing typed lifecycle
         // tick, not an independent policy timer hidden in the network task.
         loop {
             tokio::select! {
@@ -227,7 +227,7 @@ pub fn collect(
                 Err(_) => Err(anyhow!("telemetry connection timed out")),
             };
             if let Err(error) = result {
-                eprintln!("Switchboard telemetry from {expected}: {error:#}");
+                eprintln!("Switchshell telemetry from {expected}: {error:#}");
             } else {
                 return;
             }

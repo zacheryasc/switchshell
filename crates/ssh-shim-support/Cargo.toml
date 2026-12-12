@@ -1,5 +1,5 @@
 [package]
-name = "switchboard-ssh-shim-support"
+name = "switchshell-ssh-shim-support"
 version = "0.1.0"
 edition = "2024"
 license = "AGPL-3.0-only"
@@ -8,7 +8,7 @@ publish = false
 [dependencies]
 anyhow = "1"
 iroh.workspace = true
-swactor-process = { path = "../../../crates/process" }
+swactor-process.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

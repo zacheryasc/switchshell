@@ -1,7 +1,7 @@
-# Switchboard end-to-end fuzzing buildout
+# Switchshell end-to-end fuzzing buildout
 
-Status: implemented in `tools/switchboard-e2e-fuzz`. The
-[evidence ledger](SWITCHBOARD_COMPONENT_FUZZ_LEDGER.md) distinguishes historical
+Status: implemented in `tools/e2e-fuzz`. The
+[evidence ledger](SWITCHSHELL_COMPONENT_FUZZ_LEDGER.md) distinguishes historical
 campaign passes from current focused verification and incomplete qualification.
 Recorded Linux stress/retained replay checks and the isolated complete Linux
 regression passed on their recorded binaries. Final Docker/Wine E2E qualification
@@ -13,7 +13,7 @@ implemented commands and prerequisites.
 
 ## 1. Objective and ownership
 
-Build a replayable, model-based campaign runner for the **production Switchboard application**, complementing the component-crate fuzzers rather than duplicating them.
+Build a replayable, model-based campaign runner for the **production Switchshell application**, complementing the component-crate fuzzers rather than duplicating them.
 
 The system under test is the complete path:
 
@@ -26,18 +26,18 @@ production CLI -> private operator IPC -> production operator
 
 Discovery, name persistence, telemetry, restart recovery, terminal handling, and teardown are part of this composition. An in-process replacement of the application, a direct process-crate test, or a successful transport connection is not an E2E pass.
 
-The normative behavior is [SWITCHBOARD_SPEC.md](../../../apps/switchboard/SWITCHBOARD_SPEC.md). This plan adds a verification workflow, not stronger delivery guarantees. It does not promise ordered actor messages, exactly-once commands, transparent retries, session reattachment, or arbitrary-grandchild containment after Linux daemon SIGKILL.
+The normative behavior is [SWITCHSHELL_SPEC.md](../../../docs/SWITCHSHELL_SPEC.md). This plan adds a verification workflow, not stronger delivery guarantees. It does not promise ordered actor messages, exactly-once commands, transparent retries, session reattachment, or arbitrary-grandchild containment after Linux daemon SIGKILL.
 
 ### Boundary with component fuzzing
 
-| Owner | Exhaustive/model coverage stays there | Switchboard E2E contribution |
+| Owner | Exhaustive/model coverage stays there | Switchshell E2E contribution |
 |---|---|---|
 | Core / engine | Actor scheduling, wakeups, timer/cancellation interleavings | A saturated or failing session does not prevent other real sessions and nodes from progressing |
 | Process | Queue admission, ordered output, writer cancellation, native process ownership | Bytes/status/EOF/cancellation survive CLI, IPC, network, shell and process composition |
 | Driver / distribution | Connection revisions, stale observation permutations, admission and routing state machines | Autonomous departure/rejoin and restart recovery actually reach the application's discovery and shell paths |
 | Transport / application codecs | Exhaustive framing, truncation and invalid-length mutations | Representative malformed sequences are rejected at real IPC/network ingress without execution or daemon loss |
 | Telemetry / dashboard | Stream identities, cursor ordering, codec/subscriber invariants | Fresh application observations refer to the correct node/lifetime and agree with externally observed behavior |
-| Switchboard E2E | Application-level state and invariants | Authority, persistent name routing, concurrent sessions, fault isolation, shell behavior and complete ownership cleanup |
+| Switchshell E2E | Application-level state and invariants | Authority, persistent name routing, concurrent sessions, fault isolation, shell behavior and complete ownership cleanup |
 
 The runner must not depend on the implementation/API of unfinished component fuzzers. Regressions can be reduced further into the owning component suite, but an integration failure retains an E2E reproducer.
 
@@ -47,21 +47,21 @@ This section records the pre-migration fleet/script starting state and the
 constraints that shaped the implementation. It is not a description of the
 current `fleet.rs` entrypoint or wrapper: both now invoke the shared runner.
 Current evidence and qualification gaps live in the
-[component/E2E ledger](SWITCHBOARD_COMPONENT_FUZZ_LEDGER.md); the migration and
+[component/E2E ledger](SWITCHSHELL_COMPONENT_FUZZ_LEDGER.md); the migration and
 product requirements below remain normative.
 
-### Switchboard
+### Switchshell
 
-- [`apps/switchboard/tests/fleet.rs`](../../../apps/switchboard/tests/fleet.rs) already launches copied production binaries with disposable identities, isolated environment/IPC state and an owned loopback relay. It retains public action/output evidence and cleans private run state.
+- [`tests/fleet.rs`](../../../tests/fleet.rs) already launches copied production binaries with disposable identities, isolated environment/IPC state and an owned loopback relay. It retains public action/output evidence and cleans private run state.
 - Its fixed scenarios cover bytes/status, EOF, concurrency, real CLI PTY disconnect/restoration, input/output backpressure, node/client faults, persistent names and duplicate names.
 - The superseded generated tail had six numeric action choices, two members, 1–64 actions, and mostly serial execution followed by shell-readiness probes. It had no standalone typed case replay/shrinking workflow; its campaign owner deadline was 480 seconds.
 - `Fleet::ready` issues a shell command. It cannot establish that membership recovered **without** command-triggered traffic. The new runner must observe autonomous membership convergence before its post-recovery shell probe.
 - `Fleet::Process` primarily retains output in memory and writes evidence during drop. Long-running campaigns need bounded, incremental capture and crash-explicit action records.
-- [`main.rs`](../../../apps/switchboard/src/main.rs), [`remote_shell.rs`](../../../apps/switchboard/src/remote_shell.rs), [`local_control.rs`](../../../apps/switchboard/src/local_control.rs), [`names.rs`](../../../apps/switchboard/src/names.rs), [`shell_cli.rs`](../../../apps/switchboard/src/shell_cli.rs), [`cli_terminal.rs`](../../../apps/switchboard/src/cli_terminal.rs), and [`telemetry.rs`](../../../apps/switchboard/src/telemetry.rs) provide the real execution and observation surfaces. No new production debug endpoint is needed.
+- [`main.rs`](../../../src/main.rs), [`remote_shell.rs`](../../../src/remote_shell.rs), [`local_control.rs`](../../../src/local_control.rs), [`names.rs`](../../../src/names.rs), [`shell_cli.rs`](../../../src/shell_cli.rs), [`cli_terminal.rs`](../../../src/cli_terminal.rs), and [`telemetry.rs`](../../../src/telemetry.rs) provide the real execution and observation surfaces. No new production debug endpoint is needed.
 - Bootstrap is loaded beside the executable. `--state` alone does not isolate the default-data-directory IPC endpoint. Daemon and CLI need matching disposable HOME/XDG or Windows application-data environments.
 - The startup banner proves neither shell admission nor membership convergence. Telemetry is lifetime/position-qualified; a retained old frame is not a fresh recovery observation.
-- [`tools/switchboard-powershell-e2e.sh`](../../../tools/switchboard-powershell-e2e.sh) provides substantial real PowerShell/Wine pipe-mode coverage and ownership checks, but requires an externally supplied HTTPS relay. It is not an isolated seeded campaign as-is, and redirected clients do not exercise native console/ConPTY composition.
-- The older root PowerShell implementation plan describes a superseded pipe-only design. Current application code and `SWITCHBOARD_SPEC.md` govern this work.
+- [`tools/switchshell-powershell-e2e.sh`](../../../tools/switchshell-powershell-e2e.sh) provides substantial real PowerShell/Wine pipe-mode coverage and ownership checks, but requires an externally supplied HTTPS relay. It is not an isolated seeded campaign as-is, and redirected clients do not exercise native console/ConPTY composition.
+- The older root PowerShell implementation plan describes a superseded pipe-only design. Current application code and `SWITCHSHELL_SPEC.md` govern this work.
 
 ### Component evidence already in this tree
 
@@ -69,17 +69,17 @@ Representative complementary suites include process `src/output_tests.rs` and `t
 
 ### Myelin precedent
 
-Adopt the approach in [`tools/myelin-e2e-fuzz/src`](../../../tools/myelin-e2e-fuzz/src): typed cases (`ir.rs`), deterministic generation (`corpus.rs`), independent invariants (`oracle.rs`), planned versus completed coverage (`coverage.rs`), replay/reduction (`shrink.rs`, `diagnosis.rs`), and bounded lifecycle/evidence (`budget.rs`, `evidence.rs`, `runner.rs`).
+Adopt the approach in [`tools/myelin-e2e-fuzz/src`](../../../deps/swactor/tools/myelin-e2e-fuzz/src): typed cases (`ir.rs`), deterministic generation (`corpus.rs`), independent invariants (`oracle.rs`), planned versus completed coverage (`coverage.rs`), replay/reduction (`shrink.rs`, `diagnosis.rs`), and bounded lifecycle/evidence (`budget.rs`, `evidence.rs`, `runner.rs`).
 
 Do **not** import `ClusterHarness`, paid provisioning, Myelin namespace/process models, binding qualification, fixed five-node phases, or Myelin case counts.
 
-Small deadline and durable-record patterns are reusable; copying entire modules is not the default. For example, Myelin's journal keeps records in memory, its storage has Unix-specific locking, and its payload packing is Myelin-specific. Keep Switchboard helpers private and bounded unless the component-fuzzer work already supplies an appropriate shared utility. Do not make a new universal fuzzing framework a prerequisite.
+Small deadline and durable-record patterns are reusable; copying entire modules is not the default. For example, Myelin's journal keeps records in memory, its storage has Unix-specific locking, and its payload packing is Myelin-specific. Keep Switchshell helpers private and bounded unless the component-fuzzer work already supplies an appropriate shared utility. Do not make a new universal fuzzing framework a prerequisite.
 
 A historical Myelin diagnostic reached node readiness but failed fixture setup before any generated case. Preserve that distinction: setup failure is reported as setup failure with zero completed workload coverage. The E2E fixture owns all its setup; production startup must not secretly initialize test data.
 
 ## 3. Deliverable and repository shape
 
-Add `tools/switchboard-e2e-fuzz` as one workspace package with a small library and CLI. The harness runs a caller-supplied production executable; it does not link a replacement Switchboard application.
+Add `tools/e2e-fuzz` as one workspace package with a small library and CLI. The harness runs a caller-supplied production executable; it does not link a replacement Switchshell application.
 
 Suggested internal boundaries, split into files only as needed:
 
@@ -92,7 +92,7 @@ Suggested internal boundaries, split into files only as needed:
 - `evidence`: bounded durable artifacts and completed-coverage accounting.
 - `shrink`: prerequisite-preserving case and retained-history reduction.
 
-Move reusable fixture behavior out of `apps/switchboard/tests/fleet.rs`. Keep that file as a thin integration entrypoint invoking the shared runner with `env!("CARGO_BIN_EXE_switchboard")`. The tool must not depend on the Switchboard package, avoiding a dev-dependency cycle. Preserve the existing fixed regression coverage during migration; do not leave two independently evolving fleet implementations.
+Move reusable fixture behavior out of `tests/fleet.rs`. Keep that file as a thin integration entrypoint invoking the shared runner with `env!("CARGO_BIN_EXE_switchshell")`. The tool must not depend on the Switchshell package, avoiding a dev-dependency cycle. Preserve the existing fixed regression coverage during migration; do not leave two independently evolving fleet implementations.
 
 Proposed user operations:
 
@@ -246,6 +246,6 @@ Do not change unrelated product behavior while extracting the harness. When a ca
 - Prove each new execution feature with a real production-binary scenario. In particular, actual PTY/native-console operation is mandatory for terminal claims.
 - Publish one machine-readable summary and artifact path containing selected profile/lanes, build identities, planned/completed coverage, failure class and cleanup result. A partial run remains partial/failing for its requested profile.
 - Distinguish bounded regression, generated fresh-state, retained-state soak and diagnostic replay profiles. Each requested profile declares its required coverage and finite resource limits; no arbitrary copy of Myelin's case counts or timing ceilings.
-- Update the README with only implemented build/plan/run/replay/shrink/cleanup commands and their platform prerequisites. Keep the application behavior contract in `SWITCHBOARD_SPEC.md`, not a second competing specification.
+- Update the README with only implemented build/plan/run/replay/shrink/cleanup commands and their platform prerequisites. Keep the application behavior contract in `SWITCHSHELL_SPEC.md`, not a second competing specification.
 
-Completion means a standalone, safely isolated, production-path runner with generated concurrency/fault cases, honest coverage, durable reproductions, useful minimization, retained-state diagnosis and explicitly verified platform lanes. Merely increasing `SWITCHBOARD_FLEET_STEPS` is not this deliverable.
+Completion means a standalone, safely isolated, production-path runner with generated concurrency/fault cases, honest coverage, durable reproductions, useful minimization, retained-state diagnosis and explicitly verified platform lanes. Merely increasing `SWITCHSHELL_FLEET_STEPS` is not this deliverable.

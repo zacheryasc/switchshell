@@ -176,12 +176,12 @@ fn proxy_arguments_and_command_are_stable() {
     ));
 
     assert_eq!(
-        proxy_command(Path::new("/opt/switchboard"), "nodekey"),
-        "/opt/switchboard proxy --target nodekey"
+        proxy_command(Path::new("/opt/switchshell"), "nodekey"),
+        "/opt/switchshell proxy --target nodekey"
     );
     assert_eq!(
-        proxy_command(Path::new("/opt/switch board/switchboard"), "nodekey"),
-        "'/opt/switch board/switchboard' proxy --target nodekey"
+        proxy_command(Path::new("/opt/switch shell/switchshell"), "nodekey"),
+        "'/opt/switch shell/switchshell' proxy --target nodekey"
     );
 }
 

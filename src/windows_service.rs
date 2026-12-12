@@ -32,9 +32,9 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 };
 use windows_sys::w;
 
-const NAME: windows_sys::core::PCWSTR = w!("SwitchboardRemoteAccess");
-const TITLE: windows_sys::core::PCWSTR = w!("Switchboard Remote Access");
-const EXE: &str = "switchboard.exe";
+const NAME: windows_sys::core::PCWSTR = w!("SwitchshellRemoteAccess");
+const TITLE: windows_sys::core::PCWSTR = w!("Switchshell Remote Access");
+const EXE: &str = "switchshell.exe";
 const FAILURE: &str = "service-error.txt";
 const WAIT_MS: u32 = 30_000;
 static ENGINE_FACTORY: OnceLock<crate::NodeEngine> = OnceLock::new();
@@ -61,7 +61,7 @@ unsafe extern "system" fn service_main(_: u32, _: *mut windows_sys::core::PWSTR)
     }
     STATUS.store(handle, Ordering::Release);
     let result = std::panic::catch_unwind(start_node)
-        .unwrap_or_else(|_| Err(anyhow::anyhow!("Switchboard service panicked")));
+        .unwrap_or_else(|_| Err(anyhow::anyhow!("Switchshell service panicked")));
     if let Err(error) = &result
         && let Ok(path) = crate::bootstrap::Bootstrap::default_path()
     {
@@ -117,7 +117,7 @@ fn status(state: SERVICE_STATUS_CURRENT_STATE, failed: bool) -> Result<()> {
         dwWaitHint: if pending { WAIT_MS } else { 0 },
     };
     win(unsafe { SetServiceStatus(STATUS.load(Ordering::Acquire), &status) })
-        .context("report Switchboard service state")
+        .context("report Switchshell service state")
 }
 
 pub(super) fn ready() -> Result<()> {
@@ -131,10 +131,10 @@ pub(super) async fn stop_requested() {
 pub(super) fn setup(install: bool) -> Result<()> {
     let prompt = if install {
         w!(
-            "Allow the configured Switchboard operator administrator access to this PC, including after restarts?"
+            "Allow the configured Switchshell operator administrator access to this PC, including after restarts?"
         )
     } else {
-        w!("Remove Switchboard Remote Access and its device identity?")
+        w!("Remove Switchshell Remote Access and its device identity?")
     };
     if unsafe { MessageBoxW(null_mut(), prompt, TITLE, MB_YESNO | MB_DEFBUTTON2) } != IDYES {
         return Ok(());
@@ -168,7 +168,7 @@ pub(super) fn apply(install: bool) -> Result<()> {
             unsafe { IsUserAnAdmin() } != 0,
             "Administrator privileges required"
         );
-        let home = program_files()?.join("Switchboard Remote Access");
+        let home = program_files()?.join("Switchshell Remote Access");
         if install {
             install_service(&home)
         } else {
@@ -223,10 +223,10 @@ fn install_service(home: &Path) -> Result<String> {
                 null(),
             )
         })
-        .context("register Switchboard Remote Access")?;
+        .context("register Switchshell Remote Access")?;
         registered = true;
         let start = win(unsafe { StartServiceW(service.0, 0, null()) })
-            .context("start Switchboard Remote Access")
+            .context("start Switchshell Remote Access")
             .and_then(|()| wait_for(&service, SERVICE_RUNNING, SERVICE_START_PENDING));
         if let Err(error) = start {
             let error = match std::fs::read_to_string(home.join(FAILURE)) {
@@ -240,7 +240,7 @@ fn install_service(home: &Path) -> Result<String> {
             return Err(error);
         }
         Ok(format!(
-            "Switchboard starts when this PC starts.\n\nDevice ID:\n{node}"
+            "Switchshell starts when this PC starts.\n\nDevice ID:\n{node}"
         ))
     })();
     match result {
@@ -256,12 +256,12 @@ fn install_service(home: &Path) -> Result<String> {
 fn uninstall_service(home: &Path) -> Result<String> {
     let manager = manager(SC_MANAGER_CONNECT)?;
     let service = ScHandle::new(unsafe { OpenServiceW(manager.0, NAME, SERVICE_ALL_ACCESS) })
-        .context("open Switchboard Remote Access")?;
+        .context("open Switchshell Remote Access")?;
     // SCM caps QUERY_SERVICE_CONFIGW (including its pointed-to strings) at 8 KiB.
     let mut config = [0usize; 8192 / std::mem::size_of::<usize>()];
     let ptr = config.as_mut_ptr().cast::<QUERY_SERVICE_CONFIGW>();
     win(unsafe { QueryServiceConfigW(service.0, ptr, 8192, &mut 0) })
-        .context("read Switchboard service configuration")?;
+        .context("read Switchshell service configuration")?;
     let command = service_command(home);
     let registered = unsafe { (*ptr).lpBinaryPathName };
     ensure!(!registered.is_null(), "service has no executable path");
@@ -274,8 +274,8 @@ fn uninstall_service(home: &Path) -> Result<String> {
     }
     stop_and_delete(&service)?;
     drop(service);
-    std::fs::remove_dir_all(home).context("remove Switchboard program and identity")?;
-    Ok("Switchboard Remote Access was removed.".into())
+    std::fs::remove_dir_all(home).context("remove Switchshell program and identity")?;
+    Ok("Switchshell Remote Access was removed.".into())
 }
 
 fn service_command(home: &Path) -> Vec<u16> {
@@ -367,14 +367,14 @@ fn wait_for(service: &ScHandle, target: u32, pending: u32) -> Result<()> {
         }
         ensure!(
             status.dwCurrentState == pending,
-            "Switchboard service did not reach state {target}: state {}, exit {} ({})",
+            "Switchshell service did not reach state {target}: state {}, exit {} ({})",
             status.dwCurrentState,
             status.dwWin32ExitCode,
             status.dwServiceSpecificExitCode
         );
         ensure!(
             Instant::now() < deadline,
-            "timed out waiting for Switchboard service state {target}"
+            "timed out waiting for Switchshell service state {target}"
         );
         std::thread::sleep(Duration::from_millis(100));
     }
@@ -389,7 +389,7 @@ fn stop_and_delete(service: &ScHandle) -> Result<()> {
         if process.is_null() && status.dwProcessId != 0 {
             let error = io::Error::last_os_error();
             if error.raw_os_error() != Some(ERROR_INVALID_PARAMETER as i32) {
-                return Err(error).context("open running Switchboard service process");
+                return Err(error).context("open running Switchshell service process");
             }
         }
         let result = (|| {
@@ -407,14 +407,14 @@ fn stop_and_delete(service: &ScHandle) -> Result<()> {
                         SERVICE_STOPPED | SERVICE_STOP_PENDING
                     )
                 {
-                    return Err(error).context("stop Switchboard Remote Access");
+                    return Err(error).context("stop Switchshell Remote Access");
                 }
             }
             wait_for(service, SERVICE_STOPPED, SERVICE_STOP_PENDING)?;
             if !process.is_null() {
                 ensure!(
                     unsafe { WaitForSingleObject(process, WAIT_MS) } == WAIT_OBJECT_0,
-                    "Switchboard process did not exit after stopping"
+                    "Switchshell process did not exit after stopping"
                 );
             }
             Ok(())
@@ -424,7 +424,7 @@ fn stop_and_delete(service: &ScHandle) -> Result<()> {
         }
         result?;
     }
-    win(unsafe { DeleteService(service.0) }).context("unregister Switchboard Remote Access")
+    win(unsafe { DeleteService(service.0) }).context("unregister Switchshell Remote Access")
 }
 
 fn win(result: windows_sys::core::BOOL) -> io::Result<()> {

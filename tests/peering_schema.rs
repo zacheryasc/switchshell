@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use switchboard::peering_schema::{self, EventHandler, EventKind};
+use switchshell::peering_schema::{self, EventHandler, EventKind};
 
 struct Coverage {
     seen: BTreeSet<&'static str>,

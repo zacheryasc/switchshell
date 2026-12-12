@@ -5,26 +5,26 @@ set -Eeuo pipefail
 set -m # Background clients must retain the normal SIGINT disposition.
 umask 077
 exec 9<&0
-ulimit -f "$SWITCHBOARD_E2E_FILE_KIB"
+ulimit -f "$SWITCHSHELL_E2E_FILE_KIB"
 
-: "${SWITCHBOARD_E2E_WORK:?}" "${SWITCHBOARD_E2E_RELAY:?}" "${SWITCHBOARD_E2E_IMAGE:?}"
-: "${SWITCHBOARD_E2E_NETWORK:?}" "${SWITCHBOARD_E2E_NONCE:?}" "${SWITCHBOARD_E2E_ROOT:?}"
-relay=$SWITCHBOARD_E2E_RELAY
-root=$SWITCHBOARD_E2E_SOURCE_ROOT
+: "${SWITCHSHELL_E2E_WORK:?}" "${SWITCHSHELL_E2E_RELAY:?}" "${SWITCHSHELL_E2E_IMAGE:?}"
+: "${SWITCHSHELL_E2E_NETWORK:?}" "${SWITCHSHELL_E2E_NONCE:?}" "${SWITCHSHELL_E2E_ROOT:?}"
+relay=$SWITCHSHELL_E2E_RELAY
+root=$SWITCHSHELL_E2E_SOURCE_ROOT
 for tool in docker jq timeout strace sha256sum stat mkfifo grep tr sleep find readlink awk curl python3; do
     command -v "$tool" >/dev/null || { printf 'Required host tool missing: %s\n' "$tool" >&2; exit 1; }
 done
-work=$SWITCHBOARD_E2E_WORK
+work=$SWITCHSHELL_E2E_WORK
 export HOME="$work/home" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_RUNTIME_DIR="$work/runtime" TMPDIR="$work/tmp"
 mkdir -p "$HOME" "$XDG_DATA_HOME" "$XDG_RUNTIME_DIR" "$TMPDIR"
-nonce=$SWITCHBOARD_E2E_NONCE
+nonce=$SWITCHSHELL_E2E_NONCE
 label="swactor.e2e=$nonce"
-member="swactor-e2e-${SWITCHBOARD_E2E_FIXTURE}-member"
+member="swactor-e2e-${SWITCHSHELL_E2E_FIXTURE}-member"
 volume="$member-state"
-network=$SWITCHBOARD_E2E_NETWORK
+network=$SWITCHSHELL_E2E_NETWORK
 member_name="wine-$nonce"
-image=$SWITCHBOARD_E2E_IMAGE
-binary="$work/bin/switchboard"
+image=$SWITCHSHELL_E2E_IMAGE
+binary="$work/bin/switchshell"
 master_pid=0
 session=0
 serial=0
@@ -40,7 +40,7 @@ declare -A owned=()
 fail() { printf 'FAIL [%s]: %s\nDiagnostics: %s\n' "$stage" "$*" "$work" >&2; exit 1; }
 owned_resource() {
     # The independent owner consumes these fsync'd records even after SIGKILL.
-    run python3 - "$SWITCHBOARD_E2E_ROOT/private/docker-ownership.jsonl" "$1" "$2" "$nonce" <<'PY'
+    run python3 - "$SWITCHSHELL_E2E_ROOT/private/docker-ownership.jsonl" "$1" "$2" "$nonce" <<'PY'
 import json, os, sys
 with open(sys.argv[1], "a", encoding="utf-8") as f:
     f.write(json.dumps(dict(kind=sys.argv[2], id=sys.argv[3], label_key="swactor.e2e", nonce=sys.argv[4])) + "\n")
@@ -136,7 +136,7 @@ cleanup_docker() {
 }
 cleanup() {
     local status=$? pid actual resource resources container_ids='' volume_ids='' pending cleanup_ok=true
-    local cleanup_deadline=$((SECONDS + SWITCHBOARD_E2E_TEARDOWN_SECONDS))
+    local cleanup_deadline=$((SECONDS + SWITCHSHELL_E2E_TEARDOWN_SECONDS))
     trap - EXIT ERR INT TERM HUP
     set +e
     close_writers
@@ -266,11 +266,11 @@ start_member() {
         member_created=1
         dock create --init --name "$member" --label "$label" --network "$network" \
             --mount "type=volume,src=$volume,dst=/wine" \
-            --mount "type=bind,src=$work/bin/bootstrap.json,dst=/opt/switchboard/bootstrap.json,readonly" \
-            --mount "type=bind,src=$work/bin/switchboard.exe,dst=/opt/switchboard/switchboard.exe,readonly" \
-            "$image" /opt/wine-stable/bin/wine /opt/switchboard/switchboard.exe \
-            --state 'C:\ProgramData\Switchboard' --name "$member_name" --dashboard-port 0 \
-            --shell "$SWITCHBOARD_E2E_SHELL" > "$work/member-create.log"
+            --mount "type=bind,src=$work/bin/bootstrap.json,dst=/opt/switchshell/bootstrap.json,readonly" \
+            --mount "type=bind,src=$work/bin/switchshell.exe,dst=/opt/switchshell/switchshell.exe,readonly" \
+            "$image" /opt/wine-stable/bin/wine /opt/switchshell/switchshell.exe \
+            --state 'C:\ProgramData\Switchshell' --name "$member_name" --dashboard-port 0 \
+            --shell "$SWITCHSHELL_E2E_SHELL" > "$work/member-create.log"
         member=$(cat "$work/member-create.log")
         [[ $member =~ ^[0-9a-f]{64}$ ]] || fail 'Docker did not return exact container ID'
         owned_resource container "$member"
@@ -291,7 +291,7 @@ start_member() {
     done
 }
 stop_member() { capture_cursor; assert_member_label; dock stop --time 10 "$member" >> "$work/member-stop.log"; }
-member_key_hash() { assert_member_label; dock exec "$member" sha256sum /wine/drive_c/ProgramData/Switchboard/identity.key; }
+member_key_hash() { assert_member_label; dock exec "$member" sha256sum /wine/drive_c/ProgramData/Switchshell/identity.key; }
 assert_nodes() {
     alive "$master_pid" || fail 'master died with a client session'
     [[ $(dock inspect -f '{{.State.Running}}' "$member") == true ]] || fail 'member died with a client session'
@@ -414,7 +414,7 @@ assert_no_shells() {
         run sleep 0.05
     done
 }
-original_key="$root/.config/switchboard/identity.key"
+original_key="$root/.config/switchshell/identity.key"
 key_fingerprint() {
     if [[ -e $original_key ]]; then
         run sha256sum "$original_key"
@@ -652,18 +652,18 @@ assert_no_shells
 stage='11: fixture isolation and lightweight CLI syscall evidence'
 dock inspect "$member" > "$work/member-isolation.json"
 run jq -e --arg volume "$volume" --arg public "$work/bin/bootstrap.json" '
-    .[0] | .HostConfig.NetworkMode == env.SWITCHBOARD_E2E_NETWORK
+    .[0] | .HostConfig.NetworkMode == env.SWITCHSHELL_E2E_NETWORK
     and ((.HostConfig.PortBindings // {}) | length == 0)
     and ((.NetworkSettings.Ports // {}) | to_entries | all(.value == null or .value == []))
     and (.Config.Tty == false) and (.Config.OpenStdin == false)
     and (.Mounts | length == 3)
     and (.Mounts | any(.Type == "volume" and .Name == $volume and .Destination == "/wine"))
-    and (.Mounts | any(.Type == "bind" and .Source == $public and .Destination == "/opt/switchboard/bootstrap.json" and .RW == false))
-    and (.Mounts | any(.Type == "bind" and .Destination == "/opt/switchboard/switchboard.exe" and .RW == false))
+    and (.Mounts | any(.Type == "bind" and .Source == $public and .Destination == "/opt/switchshell/bootstrap.json" and .RW == false))
+    and (.Mounts | any(.Type == "bind" and .Destination == "/opt/switchshell/switchshell.exe" and .RW == false))
 ' "$work/member-isolation.json" >/dev/null || fail 'Docker network/mount isolation assertion failed'
 [[ $(key_fingerprint) == "$original_fingerprint" ]] || fail 'original operator key fingerprint or permissions changed'
 [[ $(run sha256sum "$work/operator/identity.key") == "$operator_fingerprint" ]] || fail 'test operator identity changed'
-[[ ! -e $XDG_DATA_HOME/switchboard/identity.key ]] || fail 'connect created a default node identity'
+[[ ! -e $XDG_DATA_HOME/switchshell/identity.key ]] || fail 'connect created a default node identity'
 [[ $(run find "$work" -name identity.key -type f) == "$work/operator/identity.key" ]] || fail 'an unexpected host fixture identity was created'
 for trace in "${client_traces[@]}"; do
     [[ -s $trace ]] || fail "missing CLI syscall evidence: $trace"
@@ -688,7 +688,7 @@ save_node() {
 select_node() {
     save_node
     current_node=$1
-    member=${node_member[$1]:-swactor-e2e-${SWITCHBOARD_E2E_FIXTURE}-member-$1}
+    member=${node_member[$1]:-swactor-e2e-${SWITCHSHELL_E2E_FIXTURE}-member-$1}
     volume=${node_volume[$1]:-$member-state}
     member_name=${node_name[$1]:-node-$1}
     member_id=${node_public[$1]:-}
@@ -790,7 +790,7 @@ PY
                 select_node "$node"
                 if (( member_created )); then assert_member_label; dock rm "$member" > "$work/rename-$node.log"; fi
                 member_created=0; member_name=$name
-                member="swactor-e2e-${SWITCHBOARD_E2E_FIXTURE}-member-$node-$case_id-$step_id"
+                member="swactor-e2e-${SWITCHSHELL_E2E_FIXTURE}-member-$node-$case_id-$step_id"
                 save_node
             fi ;;
         replace-identity)
@@ -802,7 +802,7 @@ PY
             fi
             owned_volume >> "$work/replace-$node.log"
             member_created=0; member_id=
-            member="swactor-e2e-${SWITCHBOARD_E2E_FIXTURE}-member-$node-$case_id-$step_id"
+            member="swactor-e2e-${SWITCHSHELL_E2E_FIXTURE}-member-$node-$case_id-$step_id"
             save_node ;;
         fixed)
             [[ $(jq -r .action.scenario <<< "$action") == power-shell ]] || fail 'unsupported fixed scenario in Wine driver'

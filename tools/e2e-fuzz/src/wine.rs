@@ -366,14 +366,14 @@ mod linux {
                 "--windows-binary is required",
             )
         })?;
-        let root = PathBuf::from(std::env::var_os("SWITCHBOARD_E2E_ROOT").ok_or_else(|| {
+        let root = PathBuf::from(std::env::var_os("SWITCHSHELL_E2E_ROOT").ok_or_else(|| {
             failure(
                 FailureClass::Harness,
                 "supervisor-root",
                 "worker has no owner root",
             )
         })?);
-        let nonce = std::env::var("SWITCHBOARD_E2E_NONCE")
+        let nonce = std::env::var("SWITCHSHELL_E2E_NONCE")
             .map_err(|e| failure(FailureClass::Harness, "supervisor-nonce", e))?;
         if !nonce
             .bytes()
@@ -394,7 +394,7 @@ mod linux {
             inputs
                 .image
                 .as_deref()
-                .unwrap_or("switchboard-terminal-wine:local"),
+                .unwrap_or("switchshell-terminal-wine:local"),
         ])?;
         if !image.starts_with("sha256:") || image.len() != 71 {
             return Err(failure(
@@ -453,13 +453,13 @@ mod linux {
             fs::create_dir_all(work.join("bin")).map_err(io)?;
             freeze(
                 &inputs.binary,
-                &work.join("bin/switchboard"),
+                &work.join("bin/switchshell"),
                 evidence,
                 "linux-cli-operator",
             )?;
             freeze(
                 windows,
-                &work.join("bin/switchboard.exe"),
+                &work.join("bin/switchshell.exe"),
                 evidence,
                 "windows-member",
             )?;
@@ -489,26 +489,26 @@ mod linux {
                 .env_clear()
                 .env("PATH", "/usr/local/bin:/usr/bin:/bin")
                 .env("LANG", "C.UTF-8")
-                .env("SWITCHBOARD_E2E_ROOT", &root)
-                .env("SWITCHBOARD_E2E_NONCE", &nonce)
-                .env("SWITCHBOARD_E2E_FIXTURE", &group_nonce)
-                .env("SWITCHBOARD_E2E_WORK", &work)
+                .env("SWITCHSHELL_E2E_ROOT", &root)
+                .env("SWITCHSHELL_E2E_NONCE", &nonce)
+                .env("SWITCHSHELL_E2E_FIXTURE", &group_nonce)
+                .env("SWITCHSHELL_E2E_WORK", &work)
                 // Normal fixture teardown is a workload operation. The supervisor's
                 // cleanup budget remains independently reserved if this helper fails.
                 .env(
-                    "SWITCHBOARD_E2E_TEARDOWN_SECONDS",
+                    "SWITCHSHELL_E2E_TEARDOWN_SECONDS",
                     plan.limits.operation_seconds.to_string(),
                 )
                 .env(
-                    "SWITCHBOARD_E2E_FILE_KIB",
+                    "SWITCHSHELL_E2E_FILE_KIB",
                     plan.limits.stream_bytes.div_ceil(1024).to_string(),
                 )
-                .env("SWITCHBOARD_E2E_RELAY", &relay.url)
-                .env("SWITCHBOARD_E2E_IMAGE", &image)
-                .env("SWITCHBOARD_E2E_SHELL", shell)
-                .env("SWITCHBOARD_E2E_NETWORK", &network.id)
+                .env("SWITCHSHELL_E2E_RELAY", &relay.url)
+                .env("SWITCHSHELL_E2E_IMAGE", &image)
+                .env("SWITCHSHELL_E2E_SHELL", shell)
+                .env("SWITCHSHELL_E2E_NETWORK", &network.id)
                 .env(
-                    "SWITCHBOARD_E2E_SOURCE_ROOT",
+                    "SWITCHSHELL_E2E_SOURCE_ROOT",
                     std::env::current_dir().map_err(io)?,
                 )
                 .stdin(Stdio::piped())
@@ -938,7 +938,7 @@ mode=$2
 nonce=test
 label=swactor.e2e=test
 finished=1
-SWITCHBOARD_E2E_TEARDOWN_SECONDS=1
+SWITCHSHELL_E2E_TEARDOWN_SECONDS=1
 declare -A owned=()
 declare -a writers=()
 close_writers() {{ :; }}

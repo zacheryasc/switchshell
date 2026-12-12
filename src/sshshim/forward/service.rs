@@ -19,8 +19,8 @@ use iroh::endpoint::{ConnectOptions, Connection, RecvStream, SendStream};
 use iroh::{EndpointAddr, RelayUrl};
 use iroh_driver::IrohDriver;
 use swactor_engine::{EngineHandle, TaskSpawner};
-use switchboard::access::{Access, Capability};
-use switchboard::authority::{self, Authority, SessionLease, StreamLease};
+use switchshell::access::{Access, Capability};
+use switchshell::authority::{self, Authority, SessionLease, StreamLease};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::{mpsc, watch};
 

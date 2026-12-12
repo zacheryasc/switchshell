@@ -38,7 +38,7 @@ pub(crate) struct Timings {
 impl Timings {
     pub(super) fn enabled(role: Role, session_id: Option<u64>) -> Option<Self> {
         static ENABLED: LazyLock<bool> = LazyLock::new(|| {
-            std::env::var_os("SWITCHBOARD_SHELL_TIMINGS").is_some_and(|value| value == "1")
+            std::env::var_os("SWITCHSHELL_SHELL_TIMINGS").is_some_and(|value| value == "1")
         });
         (*ENABLED).then(|| Self {
             role,
@@ -62,7 +62,7 @@ impl Drop for Timings {
         if let Ok(record) = serde_json::to_string(self) {
             let _ = writeln!(
                 std::io::stderr().lock(),
-                "switchboard_shell_timing {record}"
+                "switchshell_shell_timing {record}"
             );
         }
     }

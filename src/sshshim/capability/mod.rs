@@ -903,8 +903,8 @@ pub fn invokes_shim(command: &str) -> bool {
         let token = token.trim_matches('"').trim_matches('\'');
         let path = Path::new(token);
         if let Some(name) = path.file_name().and_then(|name| name.to_str()) {
-            if name.eq_ignore_ascii_case("switchboard")
-                || name.eq_ignore_ascii_case("switchboard.exe")
+            if name.eq_ignore_ascii_case("switchshell")
+                || name.eq_ignore_ascii_case("switchshell.exe")
             {
                 return true;
             }
@@ -920,7 +920,7 @@ pub fn invokes_shim(command: &str) -> bool {
         }
     }
     // Quoted paths with spaces still expose the shim's proxy role.
-    command.contains("switchboard proxy") || command.contains("switchboard.exe proxy")
+    command.contains("switchshell proxy") || command.contains("switchshell.exe proxy")
 }
 
 fn port_configured(parsed: &ParsedInvocation, host: &EffectiveHost) -> Option<u16> {

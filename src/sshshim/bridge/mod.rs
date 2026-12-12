@@ -1,4 +1,4 @@
-//! OpenSSH-over-Switchboard bridge. Lane F owns this directory.
+//! OpenSSH-over-Switchshell bridge. Lane F owns this directory.
 //!
 //! Peer side: per-session `sshd -i`, generated config, host key, session
 //! `authorized_keys`. Client side: `proxy --target` and managed known_hosts.
@@ -39,7 +39,7 @@ pub use wire::{BridgeReply, InfoReply, version_supported};
 
 /// Environment variable carrying the per-session identity key to the proxy.
 #[cfg(not(test))]
-pub const SESSION_KEY_ENV: &str = "SWITCHBOARD_BRIDGE_KEY";
+pub const SESSION_KEY_ENV: &str = "SWITCHSHELL_BRIDGE_KEY";
 
 /// Session ALPN: one handshake, then raw SSH protocol bytes.
 #[cfg(not(test))]

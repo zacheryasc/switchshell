@@ -53,11 +53,11 @@ impl PeerConfig {
 }
 
 /// Peer bridge configuration from the deployment switch. The bridge ships
-/// dark: `SWITCHBOARD_SSH_BRIDGE` must be set to a value other than `0`, and
+/// dark: `SWITCHSHELL_SSH_BRIDGE` must be set to a value other than `0`, and
 /// the host must pass `sshd`/account discovery.
 #[cfg(not(test))]
 pub fn from_environment(state: &Path) -> Option<PeerConfig> {
-    let enabled = std::env::var_os("SWITCHBOARD_SSH_BRIDGE")
+    let enabled = std::env::var_os("SWITCHSHELL_SSH_BRIDGE")
         .is_some_and(|value| !value.is_empty() && value != "0");
     if !enabled {
         return None;
@@ -101,7 +101,7 @@ pub fn local_accounts() -> Vec<String> {
 /// `sshd` discovery: explicit environment override, the platform default,
 /// then the bundled server. No PATH search and no listener.
 pub fn discover_sshd() -> Option<PathBuf> {
-    if let Some(path) = std::env::var_os("SWITCHBOARD_SSHD") {
+    if let Some(path) = std::env::var_os("SWITCHSHELL_SSHD") {
         let path = PathBuf::from(path);
         return path.is_file().then_some(path);
     }

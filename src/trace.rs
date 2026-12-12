@@ -264,7 +264,7 @@ impl Session {
         let writer_path = path.clone();
         let worker = blocking
             .diagnostic()
-            .spawn_owned_thread("switchboard-trace", move || {
+            .spawn_owned_thread("switchshell-trace", move || {
                 let _ = writer_shared.worker.set(std::thread::current());
                 let result = write_trace(
                     &writer_shared,
@@ -383,11 +383,11 @@ impl Drop for Session {
         if self.worker.is_some() {
             self.close(ABORT);
             if let Err(error) = self.join() {
-                eprintln!("switchboard trace abort: {error:#}");
+                eprintln!("switchshell trace abort: {error:#}");
             }
         }
         if let Err(error) = self.remove_staging() {
-            eprintln!("switchboard trace abort: {error:#}");
+            eprintln!("switchshell trace abort: {error:#}");
         }
     }
 }
@@ -572,7 +572,7 @@ mod tests {
     impl Directory {
         fn new() -> Self {
             let path = std::env::temp_dir()
-                .join(format!("switchboard-trace-{:032x}", rand::random::<u128>()));
+                .join(format!("switchshell-trace-{:032x}", rand::random::<u128>()));
             std::fs::create_dir(&path).unwrap();
             Self(path)
         }

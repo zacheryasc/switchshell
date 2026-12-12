@@ -1,0 +1,15 @@
+**/target/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.venv/
+.loop/
+.model-cache/
+/.config/*
+!/.config/nextest.toml
+/identity.key
+/access.json
+/names.json
+/peer-records.json
+/telemetry-generation
+/state/

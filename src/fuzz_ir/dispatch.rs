@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use serde::{Deserialize, Serialize};
 use tokio::io::AsyncWriteExt;
 
-use switchboard::access::{Access, Capability};
+use switchshell::access::{Access, Capability};
 
 use super::Failure;
 use super::session::{caller, fixture_service};
@@ -58,9 +58,6 @@ fn caps(mask: u8) -> BTreeSet<Capability> {
     }
     if mask & 4 != 0 {
         set.insert(Capability::Telemetry);
-    }
-    if mask & 8 != 0 {
-        set.insert(Capability::Machine);
     }
     set
 }
@@ -176,7 +173,7 @@ pub fn seeds() -> Vec<Case> {
             ops: all
                 .iter()
                 .map(|frame| Op::Exchange { frame: *frame })
-                .chain([Op::Grant { caps: 15 }])
+                .chain([Op::Grant { caps: 7 }])
                 .chain(all.iter().map(|frame| Op::Exchange { frame: *frame }))
                 .chain([
                     Op::Revoke { caps: 1 },
@@ -239,13 +236,13 @@ pub fn generate(seed: u64, count: usize) -> Vec<Case> {
             for _ in 0..(4 + index % 6) {
                 ops.push(match random.below(6) {
                     0 => Op::Grant {
-                        caps: random.below(16) as u8,
+                        caps: random.below(8) as u8,
                     },
                     1 => Op::Revoke {
                         caps: if random.below(4) == 0 {
                             255
                         } else {
-                            random.below(16) as u8
+                            random.below(8) as u8
                         },
                     },
                     2 => Op::Drop,

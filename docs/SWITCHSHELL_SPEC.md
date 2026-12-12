@@ -1,6 +1,6 @@
-# Switchboard behavior and acceptance contract
+# Switchshell behavior and acceptance contract
 
-This contract covers Switchboard's process/transport adapters. It does not change
+This contract covers Switchshell's process/transport adapters. It does not change
 the Swactor core delivery contract. `MUST` and `MUST NOT` describe observable
 requirements, not a particular queue, thread count, or wire implementation.
 Authority and peering are normative in
@@ -19,7 +19,7 @@ Authority and peering are normative in
 - Installing and starting a node makes it discoverable to its admitted peers.
   It retries while an admitted seed is absent; start order is irrelevant.
 - A remote operation is authorized only by the target node's ACL entry for the
-  authenticated QUIC key: `shell`, `copy`, `telemetry`, or `machine`.
+  authenticated QUIC key: `shell`, `copy`, or `telemetry`.
   Discovery, peer records, advertised names, labels, membership, status, and
   bootstrap seeds NEVER grant any capability.
 - Transport admission is the same local admitted key set; there is no open
@@ -29,7 +29,7 @@ Authority and peering are normative in
 - Telemetry authority is a local `telemetry` capability. Any node may serve live
   telemetry to a granted key; no node owns fleet-wide telemetry authority.
   Network telemetry MUST NOT include the ACL, blocked keys, or names bindings.
-- Before publishing collected telemetry, Switchboard MUST match the stream's
+- Before publishing collected telemetry, Switchshell MUST match the stream's
   node ID to the authenticated peer key and constrain every initial or late
   channel declaration to that stream and lifetime. A mismatch MUST NOT modify
   another source's catalog, frames, or replay position.
@@ -56,7 +56,7 @@ crate. The full public node ID is always an unambiguous selector.
 - Once bound, a name MUST select only its stored public key. Offline status, a new
   node claiming the same label, a label change, or a node restart MUST NOT
   silently change the binding. Discovery is not consulted to replace that identity.
-- `switchboard forget-name NAME` explicitly removes an alias through the private
+- `switchshell forget-name NAME` explicitly removes an alias through the private
   same-user local IPC endpoint. It is idempotent, does not revoke a device, and
   does not change existing sessions. The next named connection uses first-use rules.
 - A device that loses its private key is a different identity. Reusing its name
@@ -150,7 +150,7 @@ request write is attempted, transport failure MUST NOT trigger an automatic retr
 
 ### Direct execution
 
-- `switchboard exec DEVICE -- PROGRAM [ARG...]` MUST execute that program with
+- `switchshell exec DEVICE -- PROGRAM [ARG...]` MUST execute that program with
   the supplied argument boundaries, including empty arguments, without implicit
   shell interpretation. A shell command requires an explicitly selected shell.
 - Exec MUST reuse the same `shell` capability authorization, name pins, stream
@@ -166,13 +166,13 @@ request write is attempted, transport failure MUST NOT trigger an automatic retr
   replacement, interrupted-copy recovery, filesystem metadata or SFTP support.
 
 Process adapter stream ownership and platform details are defined in
-[`SWACTOR_MANAGED_PROCESS_SPEC.md`](../../crates/process/SWACTOR_MANAGED_PROCESS_SPEC.md).
+[`SWACTOR_MANAGED_PROCESS_SPEC.md`](../../deps/swactor/crates/process/SWACTOR_MANAGED_PROCESS_SPEC.md).
 The generic actor-output API is unordered; clients needing stream order must use
 an explicit stream rather than assume the actor API provides it.
 
 ### Single-file copies
 
-`switchboard cp SOURCE DEST` uses the local control socket, the same authenticated
+`switchshell cp SOURCE DEST` uses the local control socket, the same authenticated
 connection and name resolution as `exec`, and a new stream per file. The target
 checks the requester's `copy` capability and the requested target before any file
 operation. There is no process admission or shell expansion on this path.
@@ -193,7 +193,7 @@ capacity. A copy with no stream progress for 30 seconds is aborted on its
 own stream. This is an I/O deadline, not a bound on native filesystem calls
 or a promise to undo a rename that may already have begun.
 
-The [Lean copy model](verification/FileCopy.lean) checks the admission,
+The [Lean copy model](../verification/FileCopy.lean) checks the admission,
 completion, publication, and acknowledgment ordering for arbitrary legal
 histories. Rust runs the same fixed histories. Stateful fuzzing exercises
 actual file contents and staging cleanup; isolated native tests check that
@@ -203,10 +203,10 @@ or power-loss durability.
 
 ### Verified authority and containment target
 
-The [Lean session model](verification/SessionAuthority.lean) applies to both
-`connect` and `exec`. `cargo xtask check-switchboard-session` checks the proofs
+The [Lean session model](../verification/SessionAuthority.lean) applies to both
+`connect` and `exec`. `cargo xtask check-switchshell-session` checks the proofs
 and runs the shared lifecycle histories with the pinned Lean toolchain. The
-same check runs in `cargo xtask ci`; the Rust tests use the same history file.
+Rust tests use the same history file.
 
 - Start and remote control require an authenticated peer holding the local
   `shell` capability, the intended target node, and the logical session the
@@ -416,7 +416,7 @@ alone is not a runtime proof.
   MUST NOT be summed; uncorrelated output MUST NOT imply response latency.
 - Topology MUST represent an observed relay as a node, not a dashed-edge style.
   Advertised relay addresses alone MUST NOT imply an active path.
-- Wire-sample actions belong to Switchboard, never generic dashboard views.
+- Wire-sample actions belong to Switchshell, never generic dashboard views.
   Authorization MUST be an explicit local browser action: JSON `POST {}` to
   `/api/switchboard/authorization` with `X-Switchboard-Authorize: 1`, an exact
   matching Origin/Host, and Host restricted to the bound numeric loopback

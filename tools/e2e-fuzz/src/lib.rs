@@ -1,5 +1,5 @@
 #![cfg_attr(windows, feature(windows_process_extensions_raw_attribute))]
-//! Isolated production-path Switchboard campaigns. No application replacement is linked.
+//! Isolated production-path Switchshell campaigns. No application replacement is linked.
 pub mod case;
 pub mod evidence;
 #[cfg(target_os = "linux")]
@@ -87,24 +87,24 @@ pub fn integration(binary: &str) {
         result.unwrap_or_else(|failure| panic!("{failure}"));
         return;
     }
-    let seed = std::env::var("SWITCHBOARD_FLEET_SEED")
+    let seed = std::env::var("SWITCHSHELL_FLEET_SEED")
         .map(|value| value.parse().expect("decimal u64 seed"))
         .unwrap_or(0x5b04_2026);
-    let steps = std::env::var("SWITCHBOARD_FLEET_STEPS")
+    let steps = std::env::var("SWITCHSHELL_FLEET_STEPS")
         .map(|value| value.parse().expect("integer campaign length"))
         .unwrap_or(12);
-    let profile = match std::env::var("SWITCHBOARD_FLEET_PROFILE").as_deref() {
+    let profile = match std::env::var("SWITCHSHELL_FLEET_PROFILE").as_deref() {
         Ok("generated") => Profile::Generated,
         Ok("regression") | Err(std::env::VarError::NotPresent) => Profile::Regression,
-        _ => panic!("SWITCHBOARD_FLEET_PROFILE must be generated or regression"),
+        _ => panic!("SWITCHSHELL_FLEET_PROFILE must be generated or regression"),
     };
     let mut plan =
         generate::plan(seed, steps, profile, Lane::Linux).expect("admit bounded fleet plan");
-    if let Ok(value) = std::env::var("SWITCHBOARD_FLEET_SECONDS") {
+    if let Ok(value) = std::env::var("SWITCHSHELL_FLEET_SECONDS") {
         let seconds = value.parse::<u64>().expect("integer campaign deadline");
         assert!(
             seconds > plan.limits.cleanup_seconds,
-            "SWITCHBOARD_FLEET_SECONDS must exceed the cleanup allowance"
+            "SWITCHSHELL_FLEET_SECONDS must exceed the cleanup allowance"
         );
         plan.limits.campaign_seconds = seconds;
         plan.limits.case_seconds = plan
@@ -114,7 +114,7 @@ pub fn integration(binary: &str) {
         generate::validate(&plan).expect("admit bounded campaign deadline");
     }
     let artifact = std::env::temp_dir().join(format!(
-        "switchboard-e2e-{}-{}",
+        "switchshell-e2e-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -134,7 +134,7 @@ pub fn integration(binary: &str) {
     ];
     let outcome = supervisor::run(&plan, &inputs, &artifact, &arguments, None)
         .expect("start independent fleet owner");
-    eprintln!("Switchboard E2E artifacts: {}", artifact.display());
+    eprintln!("Switchshell E2E artifacts: {}", artifact.display());
     outcome
         .result()
         .unwrap_or_else(|failure| panic!("{failure}; artifacts={}", artifact.display()));

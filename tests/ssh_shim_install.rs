@@ -13,7 +13,7 @@ use std::process::{Command, Output};
 use swactor_process::command_output;
 use tempfile::TempDir;
 
-const BIN: &str = env!("CARGO_BIN_EXE_switchboard");
+const BIN: &str = env!("CARGO_BIN_EXE_switchshell");
 
 struct Home {
     temp: TempDir,
@@ -40,17 +40,17 @@ impl Home {
         self.temp.path().to_path_buf()
     }
 
-    fn switchboard(&self, args: &[&str]) -> Output {
+    fn switchshell(&self, args: &[&str]) -> Output {
         let mut command = Command::new(BIN);
         command.args(args).env("HOME", &self.home);
-        command_output(&mut command).expect("run switchboard")
+        command_output(&mut command).expect("run switchshell")
     }
 }
 
 fn fixture_bundle(root: &Path, binary: Option<&Path>) -> PathBuf {
     let bundle = root.join("bundle");
     fs::create_dir_all(bundle.join("bin")).unwrap();
-    let destination = bundle.join("bin").join("switchboard");
+    let destination = bundle.join("bin").join("switchshell");
     match binary {
         Some(binary) => {
             if fs::hard_link(binary, &destination).is_err() {
@@ -58,7 +58,7 @@ fn fixture_bundle(root: &Path, binary: Option<&Path>) -> PathBuf {
             }
         }
         None => {
-            fs::write(&destination, b"fake-switchboard").unwrap();
+            fs::write(&destination, b"fake-switchshell").unwrap();
             fs::set_permissions(&destination, fs::Permissions::from_mode(0o755)).unwrap();
         }
     }
@@ -110,11 +110,11 @@ fn user_install_round_trip_keeps_ssh_state_and_foreign_files() {
     let ssh_dir = environment.home.join(".ssh");
     let ssh_directory_before = fs::metadata(&ssh_dir).unwrap().modified().unwrap();
     let ssh_before = ssh_snapshot(&ssh_dir);
-    let output = environment.switchboard(&[
+    let output = environment.switchshell(&[
         "install",
         "--user",
         "--from",
-        source.join("bin/switchboard").to_str().unwrap(),
+        source.join("bin/switchshell").to_str().unwrap(),
     ]);
     assert_eq!(
         output.status.code(),
@@ -123,7 +123,7 @@ fn user_install_round_trip_keeps_ssh_state_and_foreign_files() {
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr)
     );
-    let root = environment.home.join(".local/share/switchboard/client");
+    let root = environment.home.join(".local/share/switchshell/client");
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
         stdout.contains(&format!(
@@ -140,7 +140,7 @@ fn user_install_round_trip_keeps_ssh_state_and_foreign_files() {
     }
     assert!(root.join("licenses/OpenSSH-LICENSE").is_file());
     assert!(root.join("BUILD-INFO.json").is_file());
-    let binary = root.join("bin/switchboard");
+    let binary = root.join("bin/switchshell");
     for role in ["ssh", "scp", "sftp"] {
         let link = root.join("bin").join(role);
         assert!(link.is_file(), "{role} missing");
@@ -151,7 +151,7 @@ fn user_install_round_trip_keeps_ssh_state_and_foreign_files() {
     let record = environment.root().join("record");
     fs::write(
         &fake,
-        "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$SWITCHBOARD_FAKE_RECORD\"\nexit 3\n",
+        "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$SWITCHSHELL_FAKE_RECORD\"\nexit 3\n",
     )
     .unwrap();
     fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).unwrap();
@@ -159,15 +159,15 @@ fn user_install_round_trip_keeps_ssh_state_and_foreign_files() {
     let mut command = Command::new(&installed_ssh);
     command
         .arg("-V")
-        .env("SWITCHBOARD_SSH_OPENSSH", &fake)
-        .env("SWITCHBOARD_FAKE_RECORD", &record);
+        .env("SWITCHSHELL_SSH_OPENSSH", &fake)
+        .env("SWITCHSHELL_FAKE_RECORD", &record);
     let output = command_output(&mut command).unwrap();
     assert_eq!(output.status.code(), Some(3));
     assert_eq!(fs::read_to_string(&record).unwrap(), "-V\n");
 
     let sentinel = root.join("operator-note");
     fs::write(&sentinel, b"keep me").unwrap();
-    let mut command = Command::new(root.join("bin/switchboard"));
+    let mut command = Command::new(root.join("bin/switchshell"));
     command
         .args(["uninstall", "--user"])
         .env("HOME", &environment.home);
@@ -189,7 +189,7 @@ fn user_install_round_trip_keeps_ssh_state_and_foreign_files() {
 fn portable_install_repairs_links_and_uninstall_removes_only_bundle_files() {
     let environment = Home::new();
     let bundle = fixture_bundle(&environment.root(), None);
-    let output = environment.switchboard(&[
+    let output = environment.switchshell(&[
         "install",
         "--portable",
         "--prefix",
@@ -198,11 +198,11 @@ fn portable_install_repairs_links_and_uninstall_removes_only_bundle_files() {
     assert_eq!(output.status.code(), Some(0), "{output:?}");
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("Portable bundle is ready"), "{stdout}");
-    let binary = bundle.join("bin/switchboard");
+    let binary = bundle.join("bin/switchshell");
     assert_eq!(inode(&binary), inode(&bundle.join("bin/ssh")));
     let foreign = bundle.join("README.local");
     fs::write(&foreign, b"not ours").unwrap();
-    let output = environment.switchboard(&[
+    let output = environment.switchshell(&[
         "uninstall",
         "--portable",
         "--prefix",
@@ -219,7 +219,7 @@ fn portable_install_repairs_links_and_uninstall_removes_only_bundle_files() {
     let not_a_bundle = environment.root().join("plain");
     fs::create_dir_all(&not_a_bundle).unwrap();
     fs::write(not_a_bundle.join("keep"), b"keep").unwrap();
-    let output = environment.switchboard(&[
+    let output = environment.switchshell(&[
         "uninstall",
         "--portable",
         "--prefix",
@@ -238,7 +238,7 @@ fn install_usage_errors_exit_two_without_touching_disk() {
         vec!["install", "--user", "--system"],
         vec!["uninstall", "--from", "/tmp"],
     ] {
-        let output = environment.switchboard(&args);
+        let output = environment.switchshell(&args);
         assert_eq!(output.status.code(), Some(2), "args {args:?}: {output:?}");
         assert!(
             !environment.home.join(".local").exists(),

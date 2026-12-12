@@ -8,8 +8,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use distribution::peer_record_actor::PeerMap;
-use switchboard::access::{Access, Capability};
-use switchboard::authority::Authority;
+use switchshell::access::{Access, Capability};
+use switchshell::authority::Authority;
 
 pub const VERSION: u32 = 1;
 pub(crate) const MAX_LIST: usize = 64;
@@ -246,7 +246,7 @@ pub fn parse_args(command: &str, mut args: impl Iterator<Item = String>) -> Resu
             let key = args
                 .next()
                 .ok_or_else(|| {
-                    anyhow::anyhow!("usage: switchboard grant NODE [--caps C,...] [--label L]")
+                    anyhow::anyhow!("usage: switchshell grant NODE [--caps C,...] [--label L]")
                 })?
                 .parse()?;
             let mut caps = None;
@@ -266,7 +266,7 @@ pub fn parse_args(command: &str, mut args: impl Iterator<Item = String>) -> Resu
         "revoke" => {
             let key = args
                 .next()
-                .ok_or_else(|| anyhow::anyhow!("usage: switchboard revoke NODE [--caps C,...]"))?
+                .ok_or_else(|| anyhow::anyhow!("usage: switchshell revoke NODE [--caps C,...]"))?
                 .parse()?;
             let mut caps = None;
             while let Some(flag) = args.next() {
@@ -283,7 +283,7 @@ pub fn parse_args(command: &str, mut args: impl Iterator<Item = String>) -> Resu
         "drop" => {
             let key = args
                 .next()
-                .ok_or_else(|| anyhow::anyhow!("usage: switchboard drop NODE"))?
+                .ok_or_else(|| anyhow::anyhow!("usage: switchshell drop NODE"))?
                 .parse()?;
             if args.next().is_some() {
                 bail!("drop takes exactly one node ID");

@@ -1,6 +1,6 @@
 //! Opt-in aggregate performance snapshots for the real daemon.
 //!
-//! Enable with `SWITCHBOARD_PERF_CONFIG=/path/to/config.json`. The recorder
+//! Enable with `SWITCHSHELL_PERF_CONFIG=/path/to/config.json`. The recorder
 //! writes one JSON line per sample; no per-event trace is produced.
 
 use std::path::PathBuf;
@@ -37,7 +37,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use ::telemetry::hardware::cpu::CpuSampler;
 
 #[cfg(not(test))]
-const CONFIG_ENV: &str = "SWITCHBOARD_PERF_CONFIG";
+const CONFIG_ENV: &str = "SWITCHSHELL_PERF_CONFIG";
 #[cfg(all(not(test), target_os = "linux"))]
 const DEFAULT_INTERVAL_MS: u64 = 1_000;
 
@@ -45,7 +45,7 @@ fn recording_default() -> bool {
     true
 }
 
-/// Configuration read from `SWITCHBOARD_PERF_CONFIG`.
+/// Configuration read from `SWITCHSHELL_PERF_CONFIG`.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 pub(crate) struct Config {
     #[serde(default)]
@@ -186,7 +186,7 @@ pub(crate) fn load() -> Result<Option<(Config, PathBuf)>> {
             Some(output) => output,
             None => crate::default_state()?
                 .join("performance")
-                .join("switchboard-perf.jsonl"),
+                .join("switchshell-perf.jsonl"),
         };
         Ok(Some((config, output)))
     }
@@ -229,10 +229,10 @@ impl Recorder {
             let worker = engine
                 .blocking_work_sender()
                 .diagnostic()
-                .spawn_owned_thread("switchboard-perf", move || {
+                .spawn_owned_thread("switchshell-perf", move || {
                     recorder_loop(config, file, runtime, engine, metrics, thread_stop);
                 })
-                .context("start switchboard perf recorder")?;
+                .context("start switchshell perf recorder")?;
             Ok(Self {
                 stop,
                 worker: Some(worker),

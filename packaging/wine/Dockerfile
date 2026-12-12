@@ -11,7 +11,7 @@ WORKDIR /src
 RUN curl -fsSL https://dl.winehq.org/wine/source/11.0/wine-11.0.tar.xz -o wine.tar.xz \
     && echo 'c07a6857933c1fc60dff5448d79f39c92481c1e9db5aa628db9d0358446e0701  wine.tar.xz' | sha256sum -c - \
     && tar -xJf wine.tar.xz && rm wine.tar.xz
-COPY apps/switchboard/wine/crypt32-strict.patch apps/switchboard/wine/socket-inherit.patch apps/switchboard/wine/headless-console.patch apps/switchboard/wine/conpty-control.patch apps/switchboard/wine/conpty-render.patch /src/patches/
+COPY packaging/wine/crypt32-strict.patch packaging/wine/socket-inherit.patch packaging/wine/headless-console.patch packaging/wine/conpty-control.patch packaging/wine/conpty-render.patch /src/patches/
 RUN cd wine-11.0 && patch -p1 < ../patches/crypt32-strict.patch \
     && patch -p1 < ../patches/socket-inherit.patch \
     && patch -p1 < ../patches/headless-console.patch \
@@ -21,7 +21,7 @@ WORKDIR /build
 RUN /src/wine-11.0/configure --enable-win64 --without-x --without-freetype \
     && make -j2 dlls/crypt32/x86_64-windows/crypt32.dll dlls/ws2_32/x86_64-windows/ws2_32.dll \
         dlls/kernelbase/x86_64-windows/kernelbase.dll programs/conhost/x86_64-windows/conhost.exe
-COPY apps/switchboard/wine/check-crypto.c apps/switchboard/wine/check-socket.c apps/switchboard/wine/check-headless.c /checks/
+COPY packaging/wine/check-crypto.c packaging/wine/check-socket.c packaging/wine/check-headless.c /checks/
 RUN x86_64-w64-mingw32-gcc -O2 -Wall -Wextra -o /checks/check-crypto.exe /checks/check-crypto.c -lcrypt32 \
     && x86_64-w64-mingw32-gcc -O2 -Wall -Wextra -o /checks/check-socket.exe /checks/check-socket.c -lws2_32 \
     && x86_64-w64-mingw32-gcc -O2 -Wall -Wextra -Werror -o /checks/check-headless.exe /checks/check-headless.c
@@ -101,20 +101,20 @@ RUN set -eux; \
     rm /tmp/powershell.zip
 
 # Copy only the public distribution, never the repository's private node keys.
-COPY --chown=0:0 target/switchboard-dist/switchboard-windows-x86_64.zip /tmp/switchboard.zip
+COPY --chown=0:0 target/switchshell-dist/switchshell-windows-x86_64.zip /tmp/switchshell.zip
 RUN set -eux; \
-    unzip -q /tmp/switchboard.zip -d /opt/switchboard; \
-    chmod -R go-w /opt/switchboard; \
+    unzip -q /tmp/switchshell.zip -d /opt/switchshell; \
+    chmod -R go-w /opt/switchshell; \
     install -d -m 0700 /wine /run/wine; \
-    rm /tmp/switchboard.zip
+    rm /tmp/switchshell.zip
 
-COPY --chmod=0755 apps/switchboard/wine/entrypoint.sh /usr/local/bin/switchboard-wine-entrypoint
+COPY --chmod=0755 packaging/wine/entrypoint.sh /usr/local/bin/switchshell-wine-entrypoint
 
 # Initialize the prefix at runtime so persistent node state is never baked in.
 # Wine and its prefix share the runtime UID; no Windows service is installed.
 USER 0:0
-WORKDIR /opt/switchboard
+WORKDIR /opt/switchshell
 # Wine delivers SIGINT to the Windows Ctrl-C handler for graceful node shutdown.
 STOPSIGNAL SIGINT
-ENTRYPOINT ["/usr/local/bin/switchboard-wine-entrypoint"]
-CMD ["/opt/wine-stable/bin/wine", "/opt/switchboard/switchboard.exe", "--shell", "Z:\\opt\\powershell\\pwsh.exe"]
+ENTRYPOINT ["/usr/local/bin/switchshell-wine-entrypoint"]
+CMD ["/opt/wine-stable/bin/wine", "/opt/switchshell/switchshell.exe", "--shell", "Z:\\opt\\powershell\\pwsh.exe"]

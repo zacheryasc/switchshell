@@ -406,7 +406,7 @@ pub(crate) mod local {
             // SAFETY: flock has no failure mode that would invalidate the fd.
             ensure!(
                 unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } == 0,
-                "another Switchboard daemon owns the forwarding control socket"
+                "another Switchshell daemon owns the forwarding control socket"
             );
             if let Ok(metadata) = fs::symlink_metadata(path) {
                 ensure!(
@@ -450,7 +450,7 @@ pub(crate) mod local {
     pub(crate) async fn connect(path: &Path) -> Result<UnixStream> {
         let metadata = fs::symlink_metadata(path).with_context(|| {
             format!(
-                "no Switchboard daemon forwarding socket at {}",
+                "no Switchshell daemon forwarding socket at {}",
                 path.display()
             )
         })?;

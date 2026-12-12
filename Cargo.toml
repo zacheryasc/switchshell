@@ -1,30 +1,64 @@
+[workspace]
+# The package at the workspace root is implicit. An explicit "." would
+# override the exclusion of the nested Swactor workspace for path dependencies.
+members = [
+    "crates/peering-core",
+    "crates/peering-support",
+    "crates/ssh-shim-support",
+    "tools/actor-control-flow-lint",
+    "tools/e2e-fuzz",
+    "xtask",
+]
+default-members = ["."]
+exclude = ["deps/swactor", "fuzz"]
+
+[workspace.dependencies]
+# One native Git submodule pins the SHA-256 Swactor revision for all crates.
+swactor = { path = "deps/swactor", features = ["serde", "transport"] }
+swactor-engine = { path = "deps/swactor/crates/engine" }
+swactor-process = { path = "deps/swactor/crates/process" }
+swactor-transport = { path = "deps/swactor/crates/transport" }
+dashboard = { path = "deps/swactor/crates/dashboard" }
+distribution = { path = "deps/swactor/crates/distribution" }
+iroh-driver = { path = "deps/swactor/crates/iroh-driver", default-features = false }
+telemetry = { path = "deps/swactor/crates/telemetry" }
+data-plane = { path = "deps/swactor/crates/data-plane" }
+
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "tower-log", "tracing"] }
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "process", "io-util", "sync", "time", "net", "signal"] }
+iroh = { version = "1.6", default-features = false, features = ["portmapper", "tls-ring"] }
+iroh-relay = { version = "1.6", default-features = false, features = ["test-utils"] }
+
+[workspace.lints.rust]
+warnings = "deny"
+
+[workspace.lints.clippy]
+allow_attributes = "forbid"
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+
 [package]
-name = "switchboard"
+name = "switchshell"
 version = "0.1.0"
 edition = "2024"
 license = "AGPL-3.0-only"
 publish = false
-default-run = "switchboard"
+default-run = "switchshell"
 
 [features]
-machine = ["dep:http-body-util", "dep:rusqlite", "dep:swactor-machine"]
 fuzz = []
-
-[[test]]
-name = "machine"
-required-features = ["machine"]
 
 [dependencies]
 anyhow = "1"
 axum = { workspace = true, features = ["query"] }
 crossbeam-queue = "0.3"
 rand = "0.10"
-dashboard = { path = "../../crates/dashboard" }
-distribution = { path = "../../crates/distribution" }
+dashboard.workspace = true
+distribution.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
-iroh-driver = { path = "../../crates/iroh-driver", default-features = false }
-peering-core = { path = "../../crates/peering-core" }
-http-body-util = { version = "0.1", optional = true }
+iroh-driver.workspace = true
+peering-core = { path = "crates/peering-core" }
 iroh.workspace = true
 # The standalone distribution command sets static levels on these two facades.
 # Do not forward those settings as app features: --all-features would enable them.
@@ -32,11 +66,11 @@ log = { version = "0.4", default-features = false }
 parking_lot = "0.12"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-swactor = { path = "../..", features = ["serde", "transport"] }
-swactor-engine = { path = "../../crates/engine" }
-swactor-process = { path = "../../crates/process" }
-telemetry = { path = "../../crates/telemetry" }
-swactor-transport = { path = "../../crates/transport" }
+swactor.workspace = true
+swactor-engine.workspace = true
+swactor-process.workspace = true
+telemetry.workspace = true
+swactor-transport.workspace = true
 tempfile = "3"
 tokio = { workspace = true, features = ["fs", "io-std"] }
 tracing = { version = "0.1", default-features = false }
@@ -51,22 +85,78 @@ signal-hook = "0.3"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 bytes = "1"
-rusqlite = { version = "0.37", features = ["bundled"], optional = true }
 rustix = { version = "1", features = ["event", "fs", "net", "process"] }
-swactor-machine = { path = "../../crates/machine", optional = true }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Console", "Win32_System_Pipes", "Win32_System_Registry", "Win32_System_Services", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
 proptest = "1"
-switchboard-peering-support = { path = "peering-support", features = ["fuzz"] }
-switchboard-ssh-shim-support = { path = "ssh-shim-support" }
+switchshell-peering-support = { path = "crates/peering-support", features = ["fuzz"] }
+switchshell-ssh-shim-support = { path = "crates/ssh-shim-support" }
 tower = { version = "0.5", features = ["util"] }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 iroh-relay = { workspace = true, features = ["server"] }
-switchboard-e2e-fuzz = { path = "../../tools/switchboard-e2e-fuzz" }
+switchshell-e2e-fuzz = { path = "tools/e2e-fuzz" }
 
 [lints]
 workspace = true
+
+[profile.dev]
+debug = 0
+
+[profile.dev.package.iroh]
+hint-mostly-unused = true
+
+[profile.dev.package.noq-proto]
+hint-mostly-unused = true
+
+[profile.dev.package.reqwest]
+hint-mostly-unused = true
+
+[profile.dev.package.rustls]
+hint-mostly-unused = true
+
+[profile.dev.package.tokio]
+hint-mostly-unused = true
+
+[profile.test]
+debug = 0
+
+[profile.test.package.iroh]
+hint-mostly-unused = true
+
+[profile.test.package.noq-proto]
+hint-mostly-unused = true
+
+[profile.test.package.reqwest]
+hint-mostly-unused = true
+
+[profile.test.package.rustls]
+hint-mostly-unused = true
+
+[profile.test.package.tokio]
+hint-mostly-unused = true
+
+[profile.diagnostic]
+inherits = "dev"
+debug = 2
+
+[profile.switchshell-dist]
+inherits = "release"
+# Keep unwinding: actor supervision isolates failures with catch_unwind.
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+
+# The packet path and bulk telemetry compression are throughput-sensitive.
+[profile.switchshell-dist.package.noq-proto]
+opt-level = 3
+
+[profile.switchshell-dist.package.ring]
+opt-level = 3
+
+[profile.switchshell-dist.package.zstd-sys]
+opt-level = 2

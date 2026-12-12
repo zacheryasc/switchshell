@@ -1,4 +1,4 @@
-//! Shared local browser authorization for Switchboard control routes.
+//! Shared local browser authorization for Switchshell control routes.
 
 use std::{
     collections::HashMap,
@@ -209,30 +209,11 @@ async fn authorize(
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[cfg(feature = "machine")]
-    use std::net::Ipv4Addr;
-    #[cfg(feature = "machine")]
-    use std::panic::{AssertUnwindSafe, resume_unwind};
     use std::pin::pin;
     use std::task::{Context, Waker};
 
     use axum::{body::Body, http::Request};
-    #[cfg(feature = "machine")]
-    use dashboard::{DashboardConfig, DashboardHandle, DashboardPlugin};
-    #[cfg(feature = "machine")]
-    use futures_util::FutureExt;
-    #[cfg(feature = "machine")]
-    use swactor::runtime::RuntimeParts;
-    #[cfg(feature = "machine")]
-    use swactor_engine::{ActorCompletion, Engine, TokioBackend, TokioConfig};
-    #[cfg(feature = "machine")]
-    use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    #[cfg(feature = "machine")]
-    use tokio::net::TcpStream;
     use tower::ServiceExt;
-
-    #[cfg(feature = "machine")]
-    use crate::machine_control;
 
     #[test]
     fn expired_session_loses_authority_and_is_pruned_on_next_authorization() {
@@ -295,144 +276,5 @@ mod tests {
         let response = routes.oneshot(post()).await.unwrap();
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(auth.state.lock().sessions.len(), 1);
-    }
-
-    #[test]
-    #[cfg(feature = "machine")]
-    fn expired_session_rejects_machine_requests_over_loopback_http() {
-        let parts = RuntimeParts::new(Default::default());
-        let engine =
-            Engine::new(parts, TokioBackend::new(TokioConfig::default()).unwrap()).unwrap();
-        let clock = engine.handle();
-        let completion = ActorCompletion::new();
-        let finish = completion.clone();
-        engine.task_spawner().spawn(async move {
-            let dashboard = DashboardHandle::new(DashboardConfig {
-                bind: Ipv4Addr::LOCALHOST.into(),
-                port: 0,
-                ..Default::default()
-            });
-            let auth = BrowserAuth::new();
-            let routes =
-                auth.routes()
-                    .merge(machine_control::routes(auth.clone(), None, clock, None));
-            let (_, result) = tokio::join!(
-                dashboard.http_server_with_plugins(vec![DashboardPlugin::new(routes)]),
-                async {
-                    let result = AssertUnwindSafe(exercise_machine_expiry(&dashboard, &auth))
-                        .catch_unwind()
-                        .await;
-                    dashboard.shutdown();
-                    result
-                }
-            );
-            let _ = finish.complete(result);
-        });
-        if let Err(panic) = completion
-            .wait_deadline(Duration::from_secs(8))
-            .expect("machine expiry HTTP test did not complete")
-        {
-            resume_unwind(panic);
-        }
-    }
-
-    #[cfg(feature = "machine")]
-    async fn exercise_machine_expiry(dashboard: &DashboardHandle, auth: &BrowserAuth) {
-        let address = dashboard.wait_until_ready().await.unwrap();
-        auth.set_dashboard_address(address);
-        let (status, headers, body) = http_json(
-            address,
-            "POST",
-            "/api/switchboard/authorization",
-            "x-switchboard-authorize: 1\r\n",
-            "{}",
-        )
-        .await;
-        assert_eq!(status, StatusCode::OK);
-        assert_eq!(body["authorized"], true);
-        let cookie = headers[header::SET_COOKIE]
-            .to_str()
-            .unwrap()
-            .split_once(';')
-            .unwrap()
-            .0;
-        let csrf = body["csrf_token"].as_str().unwrap();
-        let session = cookie.strip_prefix("switchboard_session=").unwrap();
-        let credentials = format!("Cookie: {cookie}\r\nx-switchboard-csrf: {csrf}\r\n");
-
-        // The Ed25519 basepoint is a valid route parameter without an endpoint.
-        let mut key = [0x66; 32];
-        key[0] = 0x58;
-        let node = iroh::PublicKey::from_bytes(&key).unwrap();
-        let resources = format!("/api/switchboard/machine/members/{node}/resources");
-        let requests = [("GET", ""), ("POST", "{}")];
-        // This specific 403 proves the fresh session passed browser admission
-        // and got as far as the missing machine client.
-        for (method, body) in requests {
-            let (status, _, reply) =
-                http_json(address, method, &resources, &credentials, body).await;
-            assert_eq!(status, StatusCode::FORBIDDEN, "{method}: {reply}");
-            assert_eq!(
-                reply,
-                json!({"code":"forbidden","detail":"local dashboard required"})
-            );
-        }
-
-        auth.state.lock().sessions.get_mut(session).unwrap().expires = Instant::now();
-
-        for (method, body) in requests {
-            let (status, _, reply) =
-                http_json(address, method, &resources, &credentials, body).await;
-            assert_eq!(status, StatusCode::UNAUTHORIZED, "{method}: {reply}");
-            assert_eq!(
-                reply,
-                json!({"code":"unauthorized","detail":"dashboard session expired"})
-            );
-        }
-    }
-
-    #[cfg(feature = "machine")]
-    async fn http_json(
-        address: SocketAddr,
-        method: &str,
-        path: &str,
-        headers: &str,
-        body: &str,
-    ) -> (StatusCode, HeaderMap, serde_json::Value) {
-        let mut stream = TcpStream::connect(address).await.unwrap();
-        let len = body.len();
-        let request = format!(
-            "{method} {path} HTTP/1.1\r\nHost: {address}\r\nOrigin: http://{address}\r\n\
-             Connection: close\r\nContent-Type: application/json\r\nContent-Length: {len}\r\n\
-             {headers}\r\n{body}"
-        );
-        stream.write_all(request.as_bytes()).await.unwrap();
-        let mut response = Vec::new();
-        stream.read_to_end(&mut response).await.unwrap();
-        let response = std::str::from_utf8(&response).unwrap();
-        let (head, payload) = response
-            .split_once("\r\n\r\n")
-            .expect("HTTP response headers");
-        let mut lines = head.split("\r\n");
-        let status = lines
-            .next()
-            .unwrap()
-            .split_ascii_whitespace()
-            .nth(1)
-            .unwrap()
-            .parse()
-            .unwrap();
-        let headers = lines
-            .map(|line| {
-                let (name, value) = line.split_once(':').unwrap();
-                (
-                    name.parse::<header::HeaderName>().unwrap(),
-                    value.trim().parse::<header::HeaderValue>().unwrap(),
-                )
-            })
-            .collect();
-        let body = serde_json::from_str(payload)
-            .unwrap_or_else(|error| panic!("{method} {path}: {error}: {payload}"));
-        (status, headers, body)
     }
 }

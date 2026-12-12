@@ -16,8 +16,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::admin::{MAX_LIST, MAX_RECORDS, VERSION, handle, parse_args};
-use switchboard::access::{Access, Capability, MAX_BLOCKED, MAX_LABEL, MAX_PEERS};
-use switchboard::authority::Authority;
+use switchshell::access::{Access, Capability, MAX_BLOCKED, MAX_LABEL, MAX_PEERS};
+use switchshell::authority::Authority;
 
 use super::support::Random;
 
@@ -57,9 +57,6 @@ fn capability_set(mask: u8) -> BTreeSet<Capability> {
     if mask & 4 != 0 {
         set.insert(Capability::Telemetry);
     }
-    if mask & 8 != 0 {
-        set.insert(Capability::Machine);
-    }
     set
 }
 
@@ -67,7 +64,7 @@ fn caps_json(mask: Option<u8>) -> Value {
     match mask {
         Some(mask) => {
             let mut names = Vec::new();
-            for (bit, name) in [(1, "shell"), (2, "copy"), (4, "telemetry"), (8, "machine")] {
+            for (bit, name) in [(1, "shell"), (2, "copy"), (4, "telemetry")] {
                 if mask & bit != 0 {
                     names.push(name);
                 }
@@ -373,7 +370,7 @@ pub fn generate(seed: u64, count: usize) -> Vec<Case> {
                         caps: if random.below(2) == 0 {
                             None
                         } else {
-                            Some(random.below(16) as u8)
+                            Some(random.below(8) as u8)
                         },
                         label: match random.below(4) {
                             0 => Label::None,
@@ -387,7 +384,7 @@ pub fn generate(seed: u64, count: usize) -> Vec<Case> {
                         caps: if random.below(2) == 0 {
                             None
                         } else {
-                            Some(random.below(16) as u8)
+                            Some(random.below(8) as u8)
                         },
                     },
                     2 => Op::Drop {

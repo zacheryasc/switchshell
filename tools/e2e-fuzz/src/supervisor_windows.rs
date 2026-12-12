@@ -53,7 +53,7 @@ pub(super) fn identity(pid: u32) -> Result<Identity, Failure> {
     })
 }
 fn job_name(config: &Config) -> Vec<u16> {
-    format!("Local\\switchboard-e2e-{}\0", config.nonce)
+    format!("Local\\switchshell-e2e-{}\0", config.nonce)
         .encode_utf16()
         .collect()
 }

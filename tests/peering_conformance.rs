@@ -6,9 +6,9 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use iroh::{PublicKey, SecretKey};
-use switchboard::access::{Access, Capability};
-use switchboard::authority::revocation_decision;
-use switchboard_peering_support::support;
+use switchshell::access::{Access, Capability};
+use switchshell::authority::revocation_decision;
+use switchshell_peering_support::support;
 
 fn key(byte: u8) -> PublicKey {
     SecretKey::from_bytes(&[byte; 32]).public()
@@ -81,7 +81,7 @@ fn every_event_constructor_replays() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let path = root.join("verification/peering/cases/conformance.cases");
     let (cases, kinds) = support::run_conformance(&path).unwrap_or_else(|error| panic!("{error}"));
-    let expected: BTreeSet<String> = switchboard::peering_schema::EVENT_KINDS
+    let expected: BTreeSet<String> = switchshell::peering_schema::EVENT_KINDS
         .iter()
         .map(|kind| (*kind).to_owned())
         .collect();

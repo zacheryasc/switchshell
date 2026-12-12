@@ -1,21 +1,21 @@
 //! Single-case replay used by `shrink.sh`.
 //!
 //! The shrinker regenerates the Lean trace for every candidate and runs this
-//! test with `SWITCHBOARD_SHRINK_CASE`/`SWITCHBOARD_SHRINK_TRACE`. A non-zero
+//! test with `SWITCHSHELL_SHRINK_CASE`/`SWITCHSHELL_SHRINK_TRACE`. A non-zero
 //! exit means the candidate still reproduces the mismatch.
 
 use std::fs;
 use std::path::PathBuf;
 
-use switchboard_peering_support::support;
+use switchshell_peering_support::support;
 
 #[test]
 fn shrink_candidate_replays() {
     // The shrinker supplies both paths per candidate; the ordinary suite has
     // nothing to replay.
     let (Some(case), Some(trace)) = (
-        std::env::var_os("SWITCHBOARD_SHRINK_CASE"),
-        std::env::var_os("SWITCHBOARD_SHRINK_TRACE"),
+        std::env::var_os("SWITCHSHELL_SHRINK_CASE"),
+        std::env::var_os("SWITCHSHELL_SHRINK_TRACE"),
     ) else {
         return;
     };

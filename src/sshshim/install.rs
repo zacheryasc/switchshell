@@ -3,16 +3,16 @@
 //! A release bundle is a directory:
 //!
 //! ```text
-//! switchboard/
-//!   bin/{switchboard,ssh,scp,sftp}       # role hardlinks
+//! switchshell/
+//!   bin/{switchshell,ssh,scp,sftp}       # role hardlinks
 //!   libexec/openssh/...                  # optional
 //!   share/{sshd_config.template,known_hosts.managed}
 //!   licenses/OpenSSH-LICENSE
 //!   BUILD-INFO.json
 //! ```
 //!
-//! `User` installs that tree under `~/.local/share/switchboard/client`, `System`
-//! installs it under `/usr/local/libexec/switchboard/client` and puts symlinks in
+//! `User` installs that tree under `~/.local/share/switchshell/client`, `System`
+//! installs it under `/usr/local/libexec/switchshell/client` and puts symlinks in
 //! `/usr/local/bin`, and `Portable` leaves an extracted bundle in place. None of
 //! them touch `~/.ssh`, user configuration, keys, known hosts, or `/usr/bin`.
 
@@ -97,8 +97,8 @@ fn install_report_with(qualification: Qualification, mut instructions: String) -
 }
 
 const USAGE: &str = "\
-usage: switchboard install MODE [--prefix DIR] [--from DIR]
-       switchboard uninstall MODE [--prefix DIR]
+usage: switchshell install MODE [--prefix DIR] [--from DIR]
+       switchshell uninstall MODE [--prefix DIR]
 MODE is --user, --system, or --portable.
   --prefix DIR   override the install root (portable: the extracted bundle)
   --from DIR     install from a bundle instead of the running executable";
@@ -116,7 +116,7 @@ fn executable_name(name: &str) -> OsString {
     }
 }
 
-/// Parse `switchboard install|uninstall` arguments (without the subcommand).
+/// Parse `switchshell install|uninstall` arguments (without the subcommand).
 pub fn parse_args(action: InstallAction, args: &[OsString]) -> Result<InstallRequest> {
     let mut mode = None;
     let mut prefix = None;
@@ -202,14 +202,14 @@ fn run_cli(action: InstallAction, args: &[OsString]) -> Result<i32> {
     let request = match parse_args(action, args) {
         Ok(request) => request,
         Err(error) => {
-            eprintln!("switchboard install: {error}");
+            eprintln!("switchshell install: {error}");
             return Ok(2);
         }
     };
     let report = match execute(&request) {
         Ok(report) => report,
         Err(error) => {
-            eprintln!("switchboard install: {error:#}");
+            eprintln!("switchshell install: {error:#}");
             return Ok(1);
         }
     };
@@ -275,7 +275,7 @@ fn install_into(
         _ => None,
     };
     let mut instructions = format!(
-        "Installed Switchboard ssh/scp/sftp bundle in {}.",
+        "Installed Switchshell ssh/scp/sftp bundle in {}.",
         root.display()
     );
     match mode {
@@ -317,7 +317,7 @@ fn install_portable(source: &Path, prefix: Option<&Path>) -> Result<InstallRepor
     };
     guard_root(&root)?;
     let bin = root.join("bin");
-    let target = bin.join(executable_name("switchboard"));
+    let target = bin.join(executable_name("switchshell"));
     if !target.is_file() {
         bail!(
             "portable bundle {} has no {}",
@@ -369,11 +369,11 @@ fn resolve_source(source: &Path) -> Result<PathBuf> {
 
 fn is_bundle_bin(directory: &Path) -> bool {
     directory.file_name() == Some(OsStr::new("bin"))
-        && directory.join(executable_name("switchboard")).is_file()
+        && directory.join(executable_name("switchshell")).is_file()
 }
 
 fn bundle_root_for_executable() -> Result<PathBuf> {
-    let executable = env::current_exe().context("locate the running switchboard executable")?;
+    let executable = env::current_exe().context("locate the running switchshell executable")?;
     let directory = executable
         .parent()
         .with_context(|| format!("{} has no parent directory", executable.display()))?;
@@ -409,7 +409,7 @@ fn user_base() -> Result<PathBuf> {
     Ok(PathBuf::from(home)
         .join(".local")
         .join("share")
-        .join("switchboard")
+        .join("switchshell")
         .join("client"))
 }
 
@@ -422,18 +422,18 @@ fn user_base() -> Result<PathBuf> {
     Ok(PathBuf::from(home)
         .join(".local")
         .join("share")
-        .join("switchboard")
+        .join("switchshell")
         .join("client"))
 }
 
 #[cfg(unix)]
 fn system_base() -> PathBuf {
-    PathBuf::from("/usr/local/libexec/switchboard/client")
+    PathBuf::from("/usr/local/libexec/switchshell/client")
 }
 
 #[cfg(windows)]
 fn system_base() -> PathBuf {
-    program_data().join("switchboard").join("client")
+    program_data().join("switchshell").join("client")
 }
 
 #[cfg(windows)]
@@ -457,7 +457,7 @@ fn system_link_dir() -> PathBuf {
 
 #[cfg(windows)]
 fn system_link_dir() -> PathBuf {
-    program_data().join("switchboard").join("bin")
+    program_data().join("switchshell").join("bin")
 }
 
 /// Refuse roots we cannot safely install into or clean, notably filesystem roots.
@@ -486,13 +486,13 @@ fn guard_install_destination(root: &Path) -> Result<()> {
     if root.join("BUILD-INFO.json").is_file()
         || root
             .join("bin")
-            .join(executable_name("switchboard"))
+            .join(executable_name("switchshell"))
             .is_file()
     {
         return Ok(());
     }
     bail!(
-        "{} is not empty and is not a Switchboard install; choose a dedicated directory",
+        "{} is not empty and is not a Switchshell install; choose a dedicated directory",
         root.display()
     )
 }
@@ -510,7 +510,7 @@ fn copy_bundle(source: &Path, root: &Path) -> Result<()> {
         .with_context(|| format!("create {}", root.join("bin").display()))?;
     clean_managed(root)?;
 
-    let destination = root.join("bin").join(executable_name("switchboard"));
+    let destination = root.join("bin").join(executable_name("switchshell"));
     copy_file(&source_binary, &destination)?;
     #[cfg(unix)]
     {
@@ -538,8 +538,8 @@ fn bundle_binary(source: &Path) -> Result<PathBuf> {
         return Ok(source.to_path_buf());
     }
     let candidates = [
-        source.join("bin").join(executable_name("switchboard")),
-        source.join(executable_name("switchboard")),
+        source.join("bin").join(executable_name("switchshell")),
+        source.join(executable_name("switchshell")),
     ];
     for candidate in candidates {
         if candidate.is_file() {
@@ -547,7 +547,7 @@ fn bundle_binary(source: &Path) -> Result<PathBuf> {
         }
     }
     bail!(
-        "{} is not a Switchboard bundle: no bin/switchboard",
+        "{} is not a Switchshell bundle: no bin/switchshell",
         source.display()
     );
 }
@@ -646,7 +646,7 @@ fn create_links(root: &Path, link_dir: &Path) -> Result<PathBuf> {
     guard_link_dir(link_dir)?;
     fs::create_dir_all(link_dir).with_context(|| format!("create {}", link_dir.display()))?;
     let mut names = Vec::with_capacity(ROLE_NAMES.len() + 1);
-    names.push("switchboard");
+    names.push("switchshell");
     names.extend(ROLE_NAMES.iter().copied());
     for name in names {
         let executable = executable_name(name);
@@ -724,7 +724,7 @@ fn uninstall_at(
         remove_managed(&root)?
     } else {
         bail!(
-            "{} is not a Switchboard bundle; refusing to remove it",
+            "{} is not a Switchshell bundle; refusing to remove it",
             root.display()
         );
     };
@@ -733,10 +733,10 @@ fn uninstall_at(
         remove_links(&root, link_dir)?;
     }
     let instructions = if removed.is_empty() {
-        format!("No Switchboard bundle files found in {}.", root.display())
+        format!("No Switchshell bundle files found in {}.", root.display())
     } else {
         format!(
-            "Removed {} Switchboard bundle file(s) from {}; user configuration, keys, known_hosts, and system SSH were not touched.",
+            "Removed {} Switchshell bundle file(s) from {}; user configuration, keys, known_hosts, and system SSH were not touched.",
             removed.len(),
             root.display()
         )
@@ -747,7 +747,7 @@ fn uninstall_at(
 fn remove_links(root: &Path, link_dir: &Path) -> Result<()> {
     guard_link_dir(link_dir)?;
     let mut names = Vec::with_capacity(ROLE_NAMES.len() + 1);
-    names.push("switchboard");
+    names.push("switchshell");
     names.extend(ROLE_NAMES.iter().copied());
     for name in names {
         let executable = executable_name(name);
@@ -778,7 +778,7 @@ fn clean_managed(root: &Path) -> Result<()> {
         root.join("share"),
         root.join("licenses"),
         root.join("libexec"),
-        root.join("bin").join(executable_name("switchboard")),
+        root.join("bin").join(executable_name("switchshell")),
     ];
     for role in ROLE_NAMES {
         paths.push(root.join("bin").join(executable_name(role)));
@@ -799,7 +799,7 @@ fn remove_managed(root: &Path) -> Result<Vec<PathBuf>> {
             root.join("share"),
             root.join("licenses"),
             root.join("libexec"),
-            root.join("bin").join(executable_name("switchboard")),
+            root.join("bin").join(executable_name("switchshell")),
         ];
         for role in ROLE_NAMES {
             paths.push(root.join("bin").join(executable_name(role)));
@@ -843,7 +843,7 @@ mod tests {
     impl Temp {
         fn new(label: &str) -> Self {
             let path = env::temp_dir().join(format!(
-                "switchboard-install-{label}-{}-{}",
+                "switchshell-install-{label}-{}-{}",
                 std::process::id(),
                 unique()
             ));
@@ -875,8 +875,8 @@ mod tests {
     fn fixture_bundle(root: &Path) -> PathBuf {
         let bin = root.join("bin");
         fs::create_dir_all(&bin).unwrap();
-        let binary = bin.join(executable_name("switchboard"));
-        fs::write(&binary, b"switchboard-test-binary").unwrap();
+        let binary = bin.join(executable_name("switchshell"));
+        fs::write(&binary, b"switchshell-test-binary").unwrap();
         fs::create_dir_all(root.join("share")).unwrap();
         fs::write(root.join("share").join("known_hosts.managed"), b"").unwrap();
         fs::create_dir_all(root.join("licenses")).unwrap();
@@ -898,7 +898,7 @@ mod tests {
                 .instructions
                 .contains(&root.join("bin").display().to_string())
         );
-        let binary = root.join("bin").join(executable_name("switchboard"));
+        let binary = root.join("bin").join(executable_name("switchshell"));
         let binary_meta = fs::metadata(&binary).unwrap();
         for role in ROLE_NAMES {
             let link = root.join("bin").join(executable_name(role));
@@ -958,7 +958,7 @@ mod tests {
         let root = fixture_bundle(&temp.path().join("bundle"));
         let report = install_into(&root, InstallMode::Portable, Some(&root), None).unwrap();
         assert!(report.instructions.contains("Portable bundle"));
-        let binary = fs::metadata(root.join("bin").join(executable_name("switchboard"))).unwrap();
+        let binary = fs::metadata(root.join("bin").join(executable_name("switchshell"))).unwrap();
         use std::os::unix::fs::MetadataExt;
         for role in ROLE_NAMES {
             let link = fs::metadata(root.join("bin").join(executable_name(role))).unwrap();
@@ -979,7 +979,7 @@ mod tests {
         let error = install_into(&source, InstallMode::User, Some(&root), None)
             .unwrap_err()
             .to_string();
-        assert!(error.contains("not a Switchboard install"), "{error}");
+        assert!(error.contains("not a Switchshell install"), "{error}");
         assert_eq!(fs::read(root.join("user-data")).unwrap(), b"keep");
     }
 

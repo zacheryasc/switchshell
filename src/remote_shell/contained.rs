@@ -2,7 +2,7 @@ use std::sync::atomic::Ordering;
 
 use swactor::actor::ActorAddress;
 use swactor::runtime::Runtime;
-use switchboard::session::{
+use switchshell::session::{
     Admission, Effect, LeaseId, Observation, Outcome, Report, SessionActor,
 };
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
@@ -123,7 +123,7 @@ struct SessionControl<'a> {
     runtime: &'a Runtime,
     address: ActorAddress,
     lease: LeaseId,
-    effects: UnboundedReceiver<switchboard::session::SessionEffect>,
+    effects: UnboundedReceiver<switchshell::session::SessionEffect>,
 }
 
 impl<'a> SessionControl<'a> {

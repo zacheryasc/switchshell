@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use switchboard_peering_support::support;
+use switchshell_peering_support::support;
 
 #[test]
 fn peering_oracle_cases_replay() {

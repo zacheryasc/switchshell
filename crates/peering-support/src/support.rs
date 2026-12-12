@@ -2,7 +2,7 @@
 //!
 //! The adapter only parses the command language and projects production state.
 //! ACL, connection, stream, session and revocation decisions all live in
-//! `switchboard::authority` and the real `Access`, `PeerRecordStore`, and
+//! `switchshell::authority` and the real `Access`, `PeerRecordStore`, and
 //! `NameBindings` stores. After every command the full canonical state is
 //! compared against the Lean trace (`cases/trace.tsv`).
 
@@ -15,9 +15,9 @@ use distribution::crypto::Keypair;
 use distribution::peer_record::{PeerRecord, PeerRecordStore};
 use distribution::types::NodeId;
 use iroh::{PublicKey, SecretKey};
-use switchboard::access::{Access, Capability, MAX_SEEDS};
-use switchboard::authority::Authority;
-use switchboard::names::NameBindings;
+use switchshell::access::{Access, Capability, MAX_SEEDS};
+use switchshell::authority::Authority;
+use switchshell::names::NameBindings;
 
 // Re-exported for the conformance test only.
 
@@ -101,11 +101,10 @@ pub fn node_label(node: &PublicKey) -> u32 {
         .unwrap_or_else(|| u32::from(node.as_bytes()[0]))
 }
 
-const CAP_ORDER: [Capability; 4] = [
+const CAP_ORDER: [Capability; 3] = [
     Capability::Shell,
     Capability::Copy,
     Capability::Telemetry,
-    Capability::Machine,
 ];
 
 fn caps_text(caps: &BTreeSet<Capability>) -> String {
@@ -116,14 +115,13 @@ fn caps_text(caps: &BTreeSet<Capability>) -> String {
             Capability::Shell => "shell",
             Capability::Copy => "copy",
             Capability::Telemetry => "telemetry",
-            Capability::Machine => "machine",
         })
         .collect();
     ordered.join(",")
 }
 
 /// Canonical full ACL text, matching `Replay.aclText`.
-pub fn acl_text(state: &switchboard::access::State) -> String {
+pub fn acl_text(state: &switchshell::access::State) -> String {
     let mut peers: Vec<(u32, String)> = state
         .grants()
         .keys()
@@ -163,7 +161,6 @@ fn cap_from(text: &str) -> Result<Capability, String> {
         "shell" => Ok(Capability::Shell),
         "copy" => Ok(Capability::Copy),
         "telemetry" => Ok(Capability::Telemetry),
-        "machine" => Ok(Capability::Machine),
         _ => Err(format!("unknown capability {text}")),
     }
 }
@@ -176,7 +173,7 @@ fn caps_from(text: &str) -> Result<BTreeSet<Capability>, String> {
 }
 
 #[cfg(feature = "fuzz")]
-use switchboard::access::{CommitFailPoint, set_commit_failpoint};
+use switchshell::access::{CommitFailPoint, set_commit_failpoint};
 
 fn bool_from(text: &str) -> Result<bool, String> {
     match text {
@@ -460,11 +457,14 @@ impl Harness {
                 let deny = t.command() == "denyConnect";
                 let slot = t.number()?;
                 let p = t.number()?;
-                let gate = match t.next()? {
-                    "none" => None,
-                    other => Some(cap_from(other)?),
+                // Historical vectors exercise a retired gate. A rejected
+                // capability must never become an ungated connection.
+                let accepted = match t.next()? {
+                    "none" => self.authority.connect(slot, peer_key(p), None),
+                    "machine" => "machine".parse::<Capability>().is_ok(),
+                    other => self.authority.connect(slot, peer_key(p), Some(cap_from(other)?)),
                 };
-                if self.authority.connect(slot, peer_key(p), gate) == deny {
+                if accepted == deny {
                     return Err(format!("connect expectation mismatch: {line}"));
                 }
             }
@@ -841,7 +841,6 @@ fn cap_name(cap: Capability) -> &'static str {
         Capability::Shell => "shell",
         Capability::Copy => "copy",
         Capability::Telemetry => "telemetry",
-        Capability::Machine => "machine",
     }
 }
 
@@ -858,7 +857,7 @@ fn escape(value: &str) -> String {
     text
 }
 
-fn peers_text(ids: &mut KeyIds, state: &switchboard::access::State) -> String {
+fn peers_text(ids: &mut KeyIds, state: &switchshell::access::State) -> String {
     let mut peers: Vec<(u32, String)> = state
         .grants()
         .iter()
@@ -894,7 +893,7 @@ fn list_ids<'a>(ids: &mut KeyIds, keys: impl Iterator<Item = &'a PublicKey>) -> 
         .join(",")
 }
 
-fn acl_state_text(ids: &mut KeyIds, state: &switchboard::access::State) -> String {
+fn acl_state_text(ids: &mut KeyIds, state: &switchshell::access::State) -> String {
     format!(
         "{}:{}:{}:{}",
         ids.id_for(state.node().as_bytes()),
@@ -946,7 +945,7 @@ fn run_harness(name: &str, commands: &[String], dir: &Path, trace: &Trace) -> Re
         let mut actual = harness.canonical();
         // Shrinker self-test only: corrupt the final observation so a known
         // failure exists without changing the production adapter.
-        if std::env::var_os("SWITCHBOARD_PEERING_FAULT").is_some() && position + 1 == commands.len()
+        if std::env::var_os("SWITCHSHELL_PEERING_FAULT").is_some() && position + 1 == commands.len()
         {
             actual.push_str(":faulted");
         }
@@ -985,7 +984,7 @@ pub fn run_case(name: &str, commands: &[String], trace_path: &Path) -> Result<()
 }
 
 pub fn run_generated(path: &Path) -> Result<usize, String> {
-    let trace_path = std::env::var_os("SWITCHBOARD_PEERING_TRACE")
+    let trace_path = std::env::var_os("SWITCHSHELL_PEERING_TRACE")
         .map(PathBuf::from)
         .unwrap_or_else(|| path.with_extension("trace"));
     let trace = load_trace(&trace_path)?;

@@ -403,7 +403,7 @@ pub(super) fn caller() -> iroh::PublicKey {
 pub(super) fn fixture_service(
     engine: &Engine,
     tasks: swactor_engine::TaskSpawner,
-    access: impl FnOnce(iroh::PublicKey) -> switchboard::access::Access,
+    access: impl FnOnce(iroh::PublicKey) -> switchshell::access::Access,
 ) -> Result<Arc<Service>, Failure> {
     let driver = Arc::new(
         IrohDriver::with_engine(
@@ -434,7 +434,7 @@ pub(super) fn fixture_service(
         driver,
         access,
         authority: None,
-        name: "switchboard-fuzz-ir".to_owned(),
+        name: "switchshell-fuzz-ir".to_owned(),
         shell: "/bin/sh".to_owned(),
         observability,
     }))
@@ -445,11 +445,11 @@ fn test_service(
     tasks: swactor_engine::TaskSpawner,
 ) -> Result<Arc<Service>, Failure> {
     fixture_service(engine, tasks, |operator| {
-        switchboard::access::Access::in_memory(
+        switchshell::access::Access::in_memory(
             operator,
             [(
                 caller(),
-                std::collections::BTreeSet::from([switchboard::access::Capability::Shell]),
+                std::collections::BTreeSet::from([switchshell::access::Capability::Shell]),
             )],
         )
     })
@@ -485,13 +485,13 @@ async fn run(
                 let mut command_args = vec![
                     "-c".to_owned(),
                     "code=$1; shift; printf 'EXEC_OUT\\000'; for arg do printf '%s\\000' \"$arg\"; done; printf 'EXEC_ERR\\000' >&2; /bin/cat; exit \"$code\"".to_owned(),
-                    "switchboard-fuzz-exec".to_owned(),
+                    "switchshell-fuzz-exec".to_owned(),
                     status.to_string(),
                 ];
                 command_args.extend(args.iter().cloned());
                 observe_exec(service, "/bin/sh", command_args, input).await?
             }
-            Step::ExecMissing => observe_exec(service, "/dev/null/switchboard-fuzz-exec", Vec::new(), &[]).await?,
+            Step::ExecMissing => observe_exec(service, "/dev/null/switchshell-fuzz-exec", Vec::new(), &[]).await?,
             Step::ExecCancel => observe_exec_cancel(service).await?,
             Step::Concurrent { first, second } => {
                 let (first, second) = tokio::join!(
@@ -695,7 +695,7 @@ fn sh(script: &str) -> ProcessSpec {
         args: vec!["-c".to_owned(), script.to_owned()],
         env: Default::default(),
         working_dir: None,
-        label: Some("switchboard-fuzz-child".to_owned()),
+        label: Some("switchshell-fuzz-child".to_owned()),
     }
 }
 

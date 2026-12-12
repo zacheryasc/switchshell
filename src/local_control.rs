@@ -144,7 +144,7 @@ mod platform {
     #[cfg(not(test))]
     fn missing_daemon(path: &Path) -> anyhow::Error {
         anyhow::anyhow!(
-            "no Switchboard daemon is running for this user; start a node before connecting \
+            "no Switchshell daemon is running for this user; start a node before connecting \
              (control socket {})",
             path.display()
         )
@@ -274,7 +274,7 @@ mod platform {
         }
         let stream = UnixStream::connect(&path).await.with_context(|| {
             format!(
-                "connect to the local Switchboard daemon at {}; restart the node",
+                "connect to the local Switchshell daemon at {}; restart the node",
                 path.display()
             )
         })?;
@@ -292,7 +292,7 @@ mod platform {
             fn new() -> Self {
                 static SEQUENCE: AtomicU64 = AtomicU64::new(0);
                 let path = std::env::temp_dir().join(format!(
-                    "switchboard-control-{}-{}",
+                    "switchshell-control-{}-{}",
                     std::process::id(),
                     SEQUENCE.fetch_add(1, Ordering::Relaxed)
                 ));
@@ -487,7 +487,7 @@ mod platform {
             .fold(0xcbf29ce484222325u64, |hash, byte| {
                 (hash ^ u64::from(*byte)).wrapping_mul(0x100000001b3)
             });
-        Ok(format!(r"\\.\pipe\switchboard-{user}-{hash:016x}"))
+        Ok(format!(r"\\.\pipe\switchshell-{user}-{hash:016x}"))
     }
 
     fn security(user: &str) -> Result<LocalAllocation> {
@@ -586,7 +586,7 @@ mod platform {
                 }
                 Err(error) => {
                     return Err(error).context(
-                        "connect to the local Switchboard daemon; start the node before connecting",
+                        "connect to the local Switchshell daemon; start the node before connecting",
                     );
                 }
             }

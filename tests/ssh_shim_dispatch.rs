@@ -1,7 +1,7 @@
 //! Black-box delegation tests for the `ssh`, `scp`, and `sftp` shim.
 //!
 //! Each test copies the real binary behind role symlinks and points
-//! `SWITCHBOARD_SSH_OPENSSH` at a recording fake. No network, no sleeps.
+//! `SWITCHSHELL_SSH_OPENSSH` at a recording fake. No network, no sleeps.
 
 #![cfg(unix)]
 
@@ -14,7 +14,7 @@ use std::process::{Command, Output};
 use swactor_process::command_output;
 use tempfile::TempDir;
 
-const BIN: &str = env!("CARGO_BIN_EXE_switchboard");
+const BIN: &str = env!("CARGO_BIN_EXE_switchshell");
 
 struct Fixture {
     temp: TempDir,
@@ -49,9 +49,9 @@ impl Fixture {
 {
   printf 'program=%s\n' "$0"
   for arg in "$@"; do printf 'arg=%s\n' "$arg"; done
-} > "$SWITCHBOARD_FAKE_RECORD"
+} > "$SWITCHSHELL_FAKE_RECORD"
 printf 'FAKE-OPENSSH\n'
-exit "${SWITCHBOARD_FAKE_EXIT:-0}"
+exit "${SWITCHSHELL_FAKE_EXIT:-0}"
 "#,
         )
         .unwrap();
@@ -77,17 +77,17 @@ exit "${SWITCHBOARD_FAKE_EXIT:-0}"
         command
             .args(args)
             .env("HOME", &self.home)
-            .env("SWITCHBOARD_SSH_OPENSSH", &self.fake)
-            .env("SWITCHBOARD_FAKE_RECORD", &self.record)
-            .env_remove("SWITCHBOARD_SSH_NO_DIRECT")
-            .env_remove("SWITCHBOARD_SSH_STRICT")
-            .env_remove("SWITCHBOARD_SSH_CONTROL_SOCKET")
-            .env_remove("SWITCHBOARD_SSH_NAMES_FILE")
+            .env("SWITCHSHELL_SSH_OPENSSH", &self.fake)
+            .env("SWITCHSHELL_FAKE_RECORD", &self.record)
+            .env_remove("SWITCHSHELL_SSH_NO_DIRECT")
+            .env_remove("SWITCHSHELL_SSH_STRICT")
+            .env_remove("SWITCHSHELL_SSH_CONTROL_SOCKET")
+            .env_remove("SWITCHSHELL_SSH_NAMES_FILE")
             .env_remove("XDG_DATA_HOME");
         for (name, value) in extra {
             command.env(name, value);
         }
-        command_output(&mut command).expect("run switchboard shim")
+        command_output(&mut command).expect("run switchshell shim")
     }
 
     fn recorded_arguments(&self) -> Option<Vec<String>> {
@@ -137,7 +137,7 @@ fn version_and_config_dump_delegate_exactly() {
         ),
     ] {
         let _ = fs::remove_file(&fixture.record);
-        let output = fixture.run_with("ssh", &args, &[("SWITCHBOARD_FAKE_EXIT", "9")]);
+        let output = fixture.run_with("ssh", &args, &[("SWITCHSHELL_FAKE_EXIT", "9")]);
         assert_success_fake(&output, 9);
         assert_eq!(
             fixture.recorded_arguments().expect("fake ran"),
@@ -154,7 +154,7 @@ fn unknown_options_preserve_argv_and_bad_option_fails_before_delegation() {
     let output = fixture.run_with(
         "ssh",
         &["-Z", "-o", "ConnectTimeout=1", "example.invalid"],
-        &[("SWITCHBOARD_FAKE_EXIT", "7")],
+        &[("SWITCHSHELL_FAKE_EXIT", "7")],
     );
     assert_success_fake(&output, 7);
     assert_eq!(
@@ -170,7 +170,7 @@ fn unknown_options_preserve_argv_and_bad_option_fails_before_delegation() {
         "a missing -o value must fail locally, not reach OpenSSH"
     );
     assert!(
-        !String::from_utf8_lossy(&output.stderr).contains("Switchboard"),
+        !String::from_utf8_lossy(&output.stderr).contains("Switchshell"),
         "usage errors must not print a product banner"
     );
 }
@@ -187,8 +187,8 @@ fn scp_and_sftp_roles_delegate_their_own_exact_argv() {
             role,
             &["-V", "host:path"],
             &[
-                ("SWITCHBOARD_SSH_OPENSSH", fake.to_str().unwrap()),
-                ("SWITCHBOARD_FAKE_EXIT", "4"),
+                ("SWITCHSHELL_SSH_OPENSSH", fake.to_str().unwrap()),
+                ("SWITCHSHELL_FAKE_EXIT", "4"),
             ],
         );
         assert_success_fake(&output, 4);
@@ -206,7 +206,7 @@ fn only_unexpected_direct_fallback_warns_and_strict_never_executes() {
     let names = fixture.temp.path().join("names.json");
     let key = iroh::SecretKey::from_bytes(&[17; 32]).public();
     fs::write(&names, format!(r#"{{"names":{{"laptop":"{key}"}}}}"#)).unwrap();
-    let names = ("SWITCHBOARD_SSH_NAMES_FILE", names.to_str().unwrap());
+    let names = ("SWITCHSHELL_SSH_NAMES_FILE", names.to_str().unwrap());
 
     let explain = fixture.run_with("ssh", &["--explain", "laptop"], &[names]);
     assert!(explain.status.success());
@@ -221,13 +221,13 @@ fn only_unexpected_direct_fallback_warns_and_strict_never_executes() {
     let strict = fixture.run_with(
         "ssh",
         &["laptop"],
-        &[names, ("SWITCHBOARD_SSH_NO_DIRECT", "1")],
+        &[names, ("SWITCHSHELL_SSH_NO_DIRECT", "1")],
     );
     assert_eq!(strict.status.code(), Some(255));
     assert!(strict.stdout.is_empty());
     assert!(!fixture.record.exists());
 
-    let output = fixture.run_with("ssh", &["laptop"], &[names, ("SWITCHBOARD_FAKE_EXIT", "7")]);
+    let output = fixture.run_with("ssh", &["laptop"], &[names, ("SWITCHSHELL_FAKE_EXIT", "7")]);
     assert_eq!(output.status.code(), Some(7));
     assert_eq!(output.stdout, b"FAKE-OPENSSH\n");
     assert_eq!(
@@ -292,22 +292,22 @@ fn missing_override_is_a_hard_failure_without_fallback() {
         &["-V"],
         &[
             (
-                "SWITCHBOARD_SSH_OPENSSH",
+                "SWITCHSHELL_SSH_OPENSSH",
                 fixture.temp.path().join("does-not-exist").to_str().unwrap(),
             ),
-            ("SWITCHBOARD_FAKE_RECORD", record.to_str().unwrap()),
+            ("SWITCHSHELL_FAKE_RECORD", record.to_str().unwrap()),
         ],
     );
     assert_eq!(output.status.code(), Some(255), "{output:?}");
     assert!(!record.exists());
-    assert!(!String::from_utf8_lossy(&output.stderr).contains("Switchboard"));
+    assert!(!String::from_utf8_lossy(&output.stderr).contains("Switchshell"));
 
     let _ = fs::remove_file(&fixture.record);
     let output = fixture.run_with(
         "ssh",
         &["-V"],
         &[(
-            "SWITCHBOARD_SSH_OPENSSH",
+            "SWITCHSHELL_SSH_OPENSSH",
             fixture.role("ssh").to_str().unwrap(),
         )],
     );
@@ -328,11 +328,11 @@ fn system_openssh_is_used_when_present() {
     command
         .arg("-V")
         .env("HOME", &fixture.home)
-        .env_remove("SWITCHBOARD_SSH_OPENSSH")
-        .env_remove("SWITCHBOARD_SSH_NO_DIRECT")
-        .env_remove("SWITCHBOARD_SSH_STRICT")
-        .env_remove("SWITCHBOARD_SSH_CONTROL_SOCKET")
-        .env_remove("SWITCHBOARD_SSH_NAMES_FILE")
+        .env_remove("SWITCHSHELL_SSH_OPENSSH")
+        .env_remove("SWITCHSHELL_SSH_NO_DIRECT")
+        .env_remove("SWITCHSHELL_SSH_STRICT")
+        .env_remove("SWITCHSHELL_SSH_CONTROL_SOCKET")
+        .env_remove("SWITCHSHELL_SSH_NAMES_FILE")
         .env_remove("XDG_DATA_HOME");
     let output = command_output(&mut command).expect("run shim with system OpenSSH");
     assert_eq!(output.status, expected.status);

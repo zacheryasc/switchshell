@@ -26,7 +26,7 @@ use super::{PlanError, Role};
 
 /// Environment override for the delegated OpenSSH client. Either an executable
 /// path or a directory containing the role programs (`ssh`, `scp`, `sftp`).
-pub const OPENSSH_ENV: &str = "SWITCHBOARD_SSH_OPENSSH";
+pub const OPENSSH_ENV: &str = "SWITCHSHELL_SSH_OPENSSH";
 
 /// Oldest OpenSSH client that can carry the bridge proxy invocation.
 pub const MIN_BRIDGE_VERSION: OpenSshVersion = OpenSshVersion { major: 7, minor: 3 };
@@ -581,7 +581,7 @@ fn is_self_in(path: &Path, current_exe: &Path) -> bool {
         if same(&current)
             || path
                 .canonicalize()
-                .and_then(|role| role.with_file_name("switchboard").metadata())
+                .and_then(|role| role.with_file_name("switchshell").metadata())
                 .is_ok_and(|binary| same(&binary))
         {
             return true;
@@ -641,7 +641,7 @@ fn candidate_names(role: Role) -> Vec<String> {
     }
 }
 
-/// `bin/switchboard` with `../libexec/openssh/` beside `bin/`.
+/// `bin/switchshell` with `../libexec/openssh/` beside `bin/`.
 pub fn bundled_dir(current_exe: &Path) -> PathBuf {
     let parent = current_exe.parent().unwrap_or_else(|| Path::new("."));
     parent
@@ -716,7 +716,7 @@ mod tests {
             let root = TempDir::new().unwrap();
             let bin = root.path().join("bin");
             fs::create_dir_all(&bin).unwrap();
-            let current_exe = bin.join("switchboard");
+            let current_exe = bin.join("switchshell");
             fs::write(&current_exe, b"shim").unwrap();
             Self { root, current_exe }
         }
@@ -830,8 +830,8 @@ mod tests {
     fn other_install_and_standalone_copy_cannot_form_a_delegation_cycle() {
         let fixture = Fixture::new();
         let other = fixture.directory("system/bin");
-        let binary = other.join("switchboard");
-        fs::write(&binary, b"older switchboard build").unwrap();
+        let binary = other.join("switchshell");
+        fs::write(&binary, b"older switchshell build").unwrap();
         fs::hard_link(&binary, other.join("ssh")).unwrap();
         let links = fixture.directory("links");
         std::os::unix::fs::symlink(other.join("ssh"), links.join("ssh")).unwrap();

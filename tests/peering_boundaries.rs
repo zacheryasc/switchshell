@@ -10,7 +10,7 @@ use distribution::peer_record::{
 };
 use distribution::types::NodeId;
 use iroh::{PublicKey, SecretKey};
-use switchboard::access::{Access, Capability, MAX_BLOCKED, MAX_LABEL, MAX_PEERS};
+use switchshell::access::{Access, Capability, MAX_BLOCKED, MAX_LABEL, MAX_PEERS};
 
 fn self_key() -> PublicKey {
     SecretKey::from_bytes(&[9u8; 32]).public()

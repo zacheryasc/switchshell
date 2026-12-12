@@ -319,7 +319,7 @@ pub async fn serve_info(
 pub async fn serve_stream(
     config: &PeerConfig,
     sessions: &Sessions,
-    authority: &std::sync::Arc<switchboard::authority::Authority>,
+    authority: &std::sync::Arc<switchshell::authority::Authority>,
     clock: &EngineHandle,
     handoff: Handoff,
     reader: &mut iroh::endpoint::RecvStream,
@@ -328,7 +328,7 @@ pub async fn serve_stream(
     let Handoff { conn_slot, peer } = handoff;
     let target = authority.node();
     let Some(stream) =
-        authority.begin_stream(conn_slot, switchboard::access::Capability::Shell, &target)
+        authority.begin_stream(conn_slot, switchshell::access::Capability::Shell, &target)
     else {
         return Err(ServeError::Unauthorized);
     };
@@ -336,7 +336,7 @@ pub async fn serve_stream(
         return Err(ServeError::Unauthorized);
     }
     let Some(session) =
-        authority.begin_session(peer, switchboard::access::Capability::Shell, &target)
+        authority.begin_session(peer, switchshell::access::Capability::Shell, &target)
     else {
         return Err(ServeError::Unauthorized);
     };
@@ -351,7 +351,7 @@ pub async fn serve_stream(
 pub async fn serve_probe_stream(
     config: &PeerConfig,
     sessions: &Sessions,
-    authority: &std::sync::Arc<switchboard::authority::Authority>,
+    authority: &std::sync::Arc<switchshell::authority::Authority>,
     conn_slot: u32,
     peer: iroh::PublicKey,
     reader: &mut iroh::endpoint::RecvStream,
@@ -359,7 +359,7 @@ pub async fn serve_probe_stream(
 ) -> Result<(), ServeError> {
     let target = authority.node();
     let Some(stream) =
-        authority.begin_stream(conn_slot, switchboard::access::Capability::Shell, &target)
+        authority.begin_stream(conn_slot, switchshell::access::Capability::Shell, &target)
     else {
         return Err(ServeError::Unauthorized);
     };

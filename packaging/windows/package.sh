@@ -6,12 +6,17 @@ output=$(realpath -m -- "$2")
 cd "$(git -C "$(dirname -- "$0")" rev-parse --show-toplevel)"
 [[ -z $(git status --porcelain) ]] || { echo 'Build from a clean release checkout' >&2; exit 1; }
 revision=$(git rev-parse HEAD)
+git submodule update --init -- deps/swactor
 target=x86_64-pc-windows-gnu
-cargo switchboard-dist --target "$target"
-binary=${CARGO_TARGET_DIR:-target}/$target/switchboard-dist/switchboard.exe
-stage=$(mktemp -d -- "$(dirname -- "$output")/.switchboard.XXXXXXXX")
+cargo switchshell-dist --target "$target"
+binary=${CARGO_TARGET_DIR:-target}/$target/switchshell-dist/switchshell.exe
+stage=$(mktemp -d -- "$(dirname -- "$output")/.switchshell.XXXXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
-git archive --format=tar.gz --prefix="swactor-$revision/" "$revision" > "$stage/switchboard-source.tar.gz"
+prefix="switchshell-$revision/"
+git archive --format=tar --prefix="$prefix" "$revision" > "$stage/source.tar"
+git -C deps/swactor archive --format=tar --prefix="${prefix}deps/swactor/" "$(git rev-parse "$revision:deps/swactor")" > "$stage/swactor.tar"
+tar --concatenate --file="$stage/source.tar" "$stage/swactor.tar"
+gzip -c "$stage/source.tar" > "$stage/switchshell-source.tar.gz"
 python3 - "$bootstrap" "$binary" "$stage" "$output" <<'PY'
 from pathlib import Path
 import os
@@ -19,14 +24,14 @@ import sys
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 bootstrap, binary, stage, output = map(Path, sys.argv[1:])
-assets = Path('apps/switchboard/windows')
+assets = Path('packaging/windows')
 archive = stage / 'release.zip'
 with ZipFile(archive, 'x', ZIP_DEFLATED, compresslevel=9) as bundle:
-    bundle.write(binary, 'switchboard.exe')
+    bundle.write(binary, 'switchshell.exe')
     bundle.write(bootstrap, 'bootstrap.json')
     bundle.write('LICENSE', 'LICENSE.txt')
-    bundle.write(stage / 'switchboard-source.tar.gz', 'switchboard-source.tar.gz', ZIP_STORED)
-    for name in ('Install Switchboard.cmd', 'Uninstall Switchboard.cmd', 'READ ME.txt'):
+    bundle.write(stage / 'switchshell-source.tar.gz', 'switchshell-source.tar.gz', ZIP_STORED)
+    for name in ('Install Switchshell.cmd', 'Uninstall Switchshell.cmd', 'READ ME.txt'):
         text = (assets / name).read_text(encoding='ascii')
         bundle.writestr(name, text.replace('\n', '\r\n').encode('ascii'))
 os.replace(archive, output)
