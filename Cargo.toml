@@ -1,6 +1,4 @@
 [workspace]
-# The package at the workspace root is implicit. An explicit "." would
-# override the exclusion of the nested Swactor workspace for path dependencies.
 members = [
     "crates/peering-core",
     "crates/peering-support",
@@ -10,19 +8,19 @@ members = [
     "xtask",
 ]
 default-members = ["."]
-exclude = ["deps/swactor", "fuzz"]
+exclude = ["fuzz"]
 
 [workspace.dependencies]
-# One native Git submodule pins the SHA-256 Swactor revision for all crates.
-swactor = { path = "deps/swactor", features = ["serde", "transport"] }
-swactor-engine = { path = "deps/swactor/crates/engine" }
-swactor-process = { path = "deps/swactor/crates/process" }
-swactor-transport = { path = "deps/swactor/crates/transport" }
-dashboard = { path = "deps/swactor/crates/dashboard" }
-distribution = { path = "deps/swactor/crates/distribution" }
-iroh-driver = { path = "deps/swactor/crates/iroh-driver", default-features = false }
-telemetry = { path = "deps/swactor/crates/telemetry" }
-data-plane = { path = "deps/swactor/crates/data-plane" }
+# tools/setup-swactor.sh checks out swactor.rev outside the workspace.
+swactor = { version = "=0.1.0", path = "../switchshell-swactor", features = ["serde", "transport"] }
+swactor-engine = { version = "=0.1.0", path = "../switchshell-swactor/crates/engine" }
+swactor-process = { version = "=0.1.0", path = "../switchshell-swactor/crates/process" }
+swactor-transport = { version = "=0.1.0", path = "../switchshell-swactor/crates/transport" }
+dashboard = { version = "=0.1.0", path = "../switchshell-swactor/crates/dashboard" }
+distribution = { version = "=0.1.0", path = "../switchshell-swactor/crates/distribution" }
+iroh-driver = { version = "=0.1.0", path = "../switchshell-swactor/crates/iroh-driver", default-features = false }
+telemetry = { version = "=0.1.0", path = "../switchshell-swactor/crates/telemetry" }
+data-plane = { version = "=0.1.0", path = "../switchshell-swactor/crates/data-plane" }
 
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "tower-log", "tracing"] }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "process", "io-util", "sync", "time", "net", "signal"] }

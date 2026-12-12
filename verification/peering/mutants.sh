@@ -15,7 +15,7 @@ mkdir -p "$TMPDIR"
 
 jobs=${MUTANTS_JOBS:-2}
 timeout_secs=${MUTANTS_TIMEOUT:-180}
-out_root=target/mutants
+out_root="$root/target/mutants"
 mkdir -p "$out_root"
 summary="$out_root/summary.txt"
 : >"$summary"
@@ -85,10 +85,12 @@ status=0
 only=${MUTANTS_TARGET:-all}
 
 if [[ "$only" == "all" || "$only" == "records" ]]; then
+    cd ../switchshell-swactor
     run_target records distribution \
-        deps/swactor/crates/distribution/src/peer_record.rs \
+        crates/distribution/src/peer_record.rs \
         'PeerRecord::verify|PeerRecord::wins_over|PeerRecordStore::merge|PeerRecordStore::insert_local' \
         --lib peer_record || status=1
+    cd "$root"
 fi
 
 if [[ "$only" == "all" || "$only" == "access" || "$only" == "acl" ]]; then

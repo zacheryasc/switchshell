@@ -20,8 +20,8 @@ below.
 | `src/file_copy.rs` | modeled | 82.1% (308/375) | 74.1% | 81.2% | 94.1% |
 | `src/telemetry_access.rs` | modeled | 89.9% (276/307) | 86.7% | 83.3% | 65.0% |
 | `src/machine/server.rs` | in-process | 88.3% (263/298) | 88.8% | 57.1% | 94.7% |
-| `deps/swactor/crates/distribution/src/peer_record.rs` | modeled | 99.1% (345/348) | 99.5% | 83.3% | 100.0% |
-| `deps/swactor/crates/distribution/src/peer_record_actor.rs` | modeled | 91.8% (223/243) | 93.8% | 69.0% | 83.9% |
+| `switchshell-swactor/crates/distribution/src/peer_record.rs` | modeled | 99.1% (345/348) | 99.5% | 83.3% | 100.0% |
+| `switchshell-swactor/crates/distribution/src/peer_record_actor.rs` | modeled | 91.8% (223/243) | 93.8% | 69.0% | 83.9% |
 | `src/peer_store.rs` | modeled | 91.0% (244/268) | 92.1% | 85.0% | 81.8% |
 
 ## Per-lane coverage (line % / branch %)
@@ -35,8 +35,8 @@ below.
 | `src/file_copy.rs` | 38.2/40.0 | 87.7/80.0 | — | 0.0/0.0 | 0.0/0.0 | — |
 | `src/telemetry_access.rs` | 0.0/0.0 | 89.3/77.8 | — | 0.0/0.0 | 0.0/0.0 | — |
 | `src/machine/server.rs` | — | — | — | — | — | — |
-| `deps/swactor/crates/distribution/src/peer_record.rs` | — | — | — | — | — | 96.8/79.2 |
-| `deps/swactor/crates/distribution/src/peer_record_actor.rs` | — | — | — | — | — | 42.4/70.0 |
+| `switchshell-swactor/crates/distribution/src/peer_record.rs` | — | — | — | — | — | 96.8/79.2 |
+| `switchshell-swactor/crates/distribution/src/peer_record_actor.rs` | — | — | — | — | — | 42.4/70.0 |
 | `src/peer_store.rs` | 51.5/70.0 | 62.7/50.0 | — | 0.0/0.0 | 0.0/0.0 | — |
 
 Lane definitions:
@@ -58,8 +58,8 @@ Lane definitions:
 - `src/file_copy.rs`: 61, 90, 95, 116-121, 123-125, 127-130, 132-133, 138-140, 143-144, 146-147, 150-152, 154-156, 158, 160-168, 171-172, 175, 184-185, 219, 234, 310-312, 327-328, 343, 364, 387, 389-390, 408-409, 418-420, 423-426, 430, 432, 436, 450, 459-461, 466, 468-469, 475, 478-481, 487, 490
 - `src/telemetry_access.rs`: 85, 89-90, 99, 103, 107-108, 132-133, 137, 145, 159, 165-166, 168, 206, 210, 226-227, 232, 248, 255-257, 261-262, 268, 277, 296-297, 301, 343-344, 376, 391-393, 396, 398
 - `src/machine/server.rs`: 60-63, 79-80, 88, 91, 97, 100, 107-109, 129-131, 135-136, 143-144, 150-151, 164-165, 189-191, 197, 232, 251, 253, 302, 315, 331-332, 348
-- `deps/swactor/crates/distribution/src/peer_record.rs`: 100, 407
-- `deps/swactor/crates/distribution/src/peer_record_actor.rs`: 110, 113, 127, 131, 153, 180, 202, 216, 220, 274-276, 282-284, 286-288, 331-333, 343
+- `switchshell-swactor/crates/distribution/src/peer_record.rs`: 100, 407
+- `switchshell-swactor/crates/distribution/src/peer_record_actor.rs`: 110, 113, 127, 131, 153, 180, 202, 216, 220, 274-276, 282-284, 286-288, 331-333, 343
 - `src/peer_store.rs`: 95, 131, 137-141, 143, 145, 151-152, 190, 195, 197, 217-220, 222, 224, 226
 
 ## ACL uncovered classification
@@ -112,8 +112,8 @@ Unclassified ACL uncovered lines: none.
 | `src/remote_shell.rs` | +1.7 | +0.3 |
 | `src/file_copy.rs` | +0.0 | +0.0 |
 | `src/telemetry_access.rs` | +0.7 | +5.6 |
-| `deps/swactor/crates/distribution/src/peer_record.rs` | +7.1 | +8.3 |
-| `deps/swactor/crates/distribution/src/peer_record_actor.rs` | -0.0 | -0.0 |
+| `switchshell-swactor/crates/distribution/src/peer_record.rs` | +7.1 | +8.3 |
+| `switchshell-swactor/crates/distribution/src/peer_record_actor.rs` | -0.0 | -0.0 |
 | `src/peer_store.rs` | +5.7 | +5.0 |
 
 ## Oracle surface (model-oracle conformance)

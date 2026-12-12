@@ -29,11 +29,11 @@ if ! flock -n 9; then
     echo "coverage.sh: another coverage run holds $coverage_dir/.lock" >&2
     exit 1
 fi
-if [[ -n ${COVERAGE_TARGET_DIR:-} ]]; then
-    export CARGO_TARGET_DIR=$COVERAGE_TARGET_DIR
-fi
-profile_dir=${CARGO_TARGET_DIR:-target/llvm-cov-target}
-[[ $profile_dir = /* ]] || profile_dir=$root/$profile_dir
+# Keep both workspaces' instrumented binaries and profiles together.
+export CARGO_TARGET_DIR=${COVERAGE_TARGET_DIR:-${CARGO_TARGET_DIR:-$root/target}}
+[[ $CARGO_TARGET_DIR = /* ]] || CARGO_TARGET_DIR=$root/$CARGO_TARGET_DIR
+profile_dir=$CARGO_TARGET_DIR/llvm-cov-target
+distribution=(--manifest-path ../switchshell-swactor/crates/distribution/Cargo.toml --lib)
 # Profiles from earlier runs would otherwise be merged into this report: the
 # same test binary can lose branches when an old profile wins the merge.
 find "$profile_dir" -name '*.profraw' -delete 2>/dev/null || true
@@ -60,14 +60,23 @@ lane lib -p switchshell --lib
 lane oracle -p switchshell --test peering_oracle
 lane generated -p switchshell --features fuzz --test peering_generated
 # Signed-record and actor-helper unit tests.
-lane distribution -p distribution --lib
+lane distribution "${distribution[@]}"
 
 # Aggregate: accumulate profraws across the same test set, then export once.
-cargo llvm-cov --locked -p distribution --lib --branch --no-report >/dev/null
+cargo llvm-cov --locked "${distribution[@]}" --branch --no-report >/dev/null
 cargo llvm-cov --locked -p switchshell --features fuzz --lib --bin switchshell \
     --test peering_oracle --test peering_generated --branch --no-report \
     -- --skip concurrency_snapshots_stay_consistent_under_churn --test-threads=1 >/dev/null
-cargo llvm-cov report --locked -p switchshell -p distribution --json \
+# Distribution is not a Switchshell workspace member. Include its test binary
+# explicitly so the aggregate counts the sibling's unit tests as well.
+objects=()
+for binary in "$profile_dir"/debug/deps/distribution-*; do
+    if [[ -f $binary && -x $binary ]]; then
+        objects+=(--object "$binary")
+    fi
+done
+(( ${#objects[@]} )) || { echo "distribution coverage binary missing" >&2; exit 1; }
+cargo llvm-cov report --locked -p switchshell "${objects[@]}" --json \
     > "$coverage_dir/report.json"
 
 python3 "$peering/coverage.py" \

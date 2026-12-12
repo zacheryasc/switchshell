@@ -11,8 +11,8 @@ actor-processes = []
 timer = []
 
 [dependencies]
-swactor = { path = "../../../../../deps/swactor" }
-swactor-engine = { path = "../../../../../deps/swactor/crates/engine" }
+swactor = { version = "=0.1.0", path = "../../../../../../switchshell-swactor" }
+swactor-engine = { version = "=0.1.0", path = "../../../../../../switchshell-swactor/crates/engine" }
 tokio = { version = "1", features = ["rt", "time"] }
 
 [workspace]

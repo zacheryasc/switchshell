@@ -29,16 +29,19 @@ fn main() {
     println!("cargo::rerun-if-changed={}", check.display());
     assert_eq!(
         git(&["rev-parse", "--show-object-format"]).trim(),
-        "sha256",
-        "Switchshell version requires a native SHA-256 Git repository"
+        "sha1",
+        "Switchshell version requires a standard SHA-1 Git repository"
     );
     let commit = git(&["rev-parse", "--verify", "HEAD^{commit}"]);
     let commit = commit.trim();
     assert!(
-        commit.len() == 64 && commit.bytes().all(|byte| byte.is_ascii_hexdigit()),
-        "expected a full SHA-256 Git commit ID"
+        commit.len() == 40 && commit.bytes().all(|byte| byte.is_ascii_hexdigit()),
+        "expected a full SHA-1 Git commit ID"
     );
-    let dirty = !git(&["status", "--porcelain=v1", "--untracked-files=normal"]).is_empty();
+    let dirty = !git(&["status", "--porcelain=v1", "--untracked-files=normal"]).is_empty()
+        || git(&["-C", "../switchshell-swactor", "rev-parse", "HEAD"]).trim()
+            != include_str!("swactor.rev").trim()
+        || !git(&["-C", "../switchshell-swactor", "status", "--porcelain=v1"]).is_empty();
     println!("cargo::rustc-env=SWITCHSHELL_GIT_COMMIT={commit}");
     println!("cargo::rustc-env=SWITCHSHELL_GIT_DIRTY={}", u8::from(dirty));
     println!(

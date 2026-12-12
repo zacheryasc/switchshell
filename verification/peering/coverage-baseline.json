@@ -28,11 +28,11 @@
       "branch": 77.778,
       "line": 89.251
     },
-    "deps/swactor/crates/distribution/src/peer_record.rs": {
+    "switchshell-swactor/crates/distribution/src/peer_record.rs": {
       "branch": 75.0,
       "line": 91.988
     },
-    "deps/swactor/crates/distribution/src/peer_record_actor.rs": {
+    "switchshell-swactor/crates/distribution/src/peer_record_actor.rs": {
       "branch": 68.966,
       "line": 91.77
     }

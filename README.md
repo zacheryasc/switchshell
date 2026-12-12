@@ -1,789 +1,99 @@
 # Switchshell
 
-Switchshell connects persistent devices over authenticated QUIC, with
-capability-authorized remote shells, direct execution, streaming file copies, and a
-local live fleet dashboard with optional wire measurements. It needs no Myelin,
-SSH, Docker, provisioning service, or VPN.
+Switchshell connects devices over authenticated QUIC for interactive shells,
+command execution and single-file copies. It tries direct connections first and
+can use relays across NAT.
 
-Commands below run from the repository root. See the [behavior contract](docs/SWITCHSHELL_SPEC.md)
-and [testing and platform qualification guide](docs/TESTING.md) for acceptance details.
+**Current access model:** the receiving device grants capabilities to a device
+key. A `shell` grant lets that device run programs as the daemon's OS account.
+This is **not** SSH user authentication. The [MVP plan](docs/drafts/SWITCHSHELL_MVP_IMPLEMENTATION_PLAN.md)
+describes proposed changes, not features available today.
 
-## Your devices, local authority
+## Build
 
-- **Reach machines across NAT.** Authenticated QUIC connections use direct paths
-  when possible and relays when necessary.
-- **Use names backed by keys.** Persistent identities and remembered name bindings
-  survive restarts. Each node grants or revokes capabilities in its own ACL;
-  there is no global operator key.
-- **Keep the real terminal.** Interactive shells support editing, resizing and
-  Ctrl-C; direct exec preserves arguments, binary stdin, separate stdout/stderr
-  and the program's exit status.
-- **See the fleet.** Inspect hardware, runtime tasks, and live session I/O.
-  Compare transport RTT with daemon echo RTT and see direct or relayed paths
-  in the topology.
-- **Run it as a daemon.** The same executable serves as either side, under
-  the host's existing supervisor: systemd, SysV or OpenWrt procd.
-
-With the nodes running:
+Use a Git checkout, Git 2.49+ and rustup. Run from the repository root:
 
 ```sh
-switchshell connect laptop
-switchshell exec laptop -- uname -a
-printf 'exact input bytes' | switchshell exec laptop -- cat
-switchshell exec laptop -- cat /remote/file > local-file
-switchshell exec laptop -- sh -c 'cat > "$1"' sh /remote/file < local-file
-```
-
-`exec` does not implicitly interpret shell syntax. These redirected streams are ordinary
-reads/writes, not resumable or atomic file replacement. No port forwarding,
-SFTP compatibility or session reattachment is implied.
-
-On Switchshell's local dashboard, open **Fleet** and expand **Wire vitals**
-on a device card. Open **Topology** to see the observed paths between devices.
-
-![Switchshell Fleet with Wire vitals expanded for a disposable member](docs/images/switchshell-fleet.webp)
-
-## Build from source
-
-Use a native SHA-256 Git checkout of Switchshell, not a source archive. Install
-Git with SHA-256 support and Rust via rustup. From the repository root:
-
-```sh
-git submodule update --init
+bash tools/setup-swactor.sh
 cargo build --locked
-cargo run -- --version
-cargo switchshell-dist
+target/debug/switchshell --version
 ```
 
-The version is the raw Switchshell Git commit ID, with a `-dirty` suffix for
-local changes. Git checks out the pinned Swactor libraries in `deps/swactor`;
-Cargo uses local paths, so it need not fetch a SHA-256 repository or build
-Swactor applications. Initialize the submodule in each new worktree.
+The setup script checks out [Swactor](https://github.com/zacheryasc/swactor)
+at `swactor.rev` in `../switchshell-swactor` without overwriting an existing
+checkout. If GitHub does not yet have the SHA-1 revision, use
+`SWACTOR_SOURCE=../swactor bash tools/setup-swactor.sh` with a local clone
+containing that commit. Cargo requires `=0.1.0` for the imported crates.
+`--version` reports the Switchshell commit with `-dirty` for local changes
+or an unpinned dependency.
 
-For a local dependency override, create a branch in `deps/swactor` and edit
-or check out the Swactor revision there. Build from the Switchshell root as
-usual. Don't stage the changed submodule pointer for a local experiment.
-Commit or stash your Swactor changes inside the submodule, then run
-`git submodule update --init --checkout deps/swactor` from the root to restore
-the pinned revision.
+## Connect two devices
 
-## Connect your first member
+Run the following on each device with a distinct name, such as `laptop` and
+`desktop`. Use a regular user account. Linux foreground sessions require
+`/usr/bin/bwrap` and permission to create user and PID namespaces.
 
 ```sh
 umask 077
-mkdir -p .config/switchshell
-test -f .config/switchshell/bootstrap.json || \
-  cp bootstrap.json .config/switchshell/bootstrap.json
-target/debug/switchshell identity --state .config/switchshell
-```
-
-**First node:** the printed public ID is this node's identity. Start it with the
-version 2 bootstrap beside the executable:
-
-```sh
-cp .config/switchshell/bootstrap.json target/debug/bootstrap.json
+cp -n bootstrap.json target/debug/bootstrap.json
 target/debug/switchshell --state .config/switchshell --name laptop
 ```
 
-The startup output lists the node ID, admitted peers, dashboard URL (normally
-<http://127.0.0.1:9091/>), and local control socket. There is no operator key;
-every node authorizes peers through its own `access.json` ACL.
+Keep both daemons running. The bootstrap file belongs next to the executable;
+it supplies connection hints, not permissions. Verify the printed public IDs
+out of band. Never copy private state between devices. Keep the dashboard on
+loopback (default `http://127.0.0.1:9091`).
 
-On a second machine, put a platform-compatible executable from the same revision
-and a version 2 `bootstrap.json` in one directory. Its `peers` list may contain
-the first node's public ID as a seed. Copy only those two files, not another
-node's state or private key. Switchshell always reads bootstrap beside the
-executable, regardless of the working directory.
-
-After the second node prints its ID, grant access explicitly on each side:
+In a second terminal on each device, run `export PATH="$PWD/target/debug:$PATH"`
+as the same user that started the daemon. Set `LAPTOP_ID` and `DESKTOP_ID`
+to the verified public IDs. On the desktop, authorize the laptop:
 
 ```sh
-# on the first node
-switchshell grant <second-node-id> --caps shell,copy,telemetry --label t480
-# on the second node
-switchshell grant <first-node-id> --caps shell,copy,telemetry --label laptop
+switchshell grant "$LAPTOP_ID" --caps shell,copy --label laptop
 ```
 
-The first node also needs the second node's ID in its ACL or bootstrap `peers`
-to dial it; `grant` adds it. `switchshell peers` shows the ACL and the signed
-peer map known to the local node.
-
-For distribution, run `cargo switchshell-dist` and copy
-`target/switchshell-dist/switchshell` (or `switchshell.exe`). The command strips
-symbols, uses size optimization and whole-program linking, and keeps speed
-optimization for QUIC, cryptography and compression. It also omits internal
-`tracing`/`log` callsites: the standalone executable installs no subscriber or
-logger. CLI diagnostics, dashboard telemetry, `switchshell trace` reports and
-`SWITCHSHELL_TRACE` recordings are unchanged. Use a regular `--release` build
-for profiling with symbols and internal instrumentation.
-
-To reduce transfer size without changing the installed executable, compress it
-with `zstd -9 -k target/switchshell-dist/switchshell`. Transfer the `.zst` and
-decompress it once with `zstd -d switchshell.zst`, then set the executable bit
-if needed. Switchshell runs the extracted executable, not the archive.
-
-### Linux
-
-On a new systemd node, from the directory containing `switchshell` and the
-version 2 `bootstrap.json`:
+On the laptop, admit the desktop. Omitting `--caps` grants no permissions
+to a new peer and preserves any existing permissions:
 
 ```sh
-chmod +x switchshell
-sudo ./switchshell install-service
-```
-
-This enables **Switchshell Remote Access** at boot. Requests from peers granted
-`shell` or `copy` in this node's `access.json` run as host root; no
-remote `sudo` is needed. Share the device ID printed by setup with the
-administrators of nodes that should control it, then grant those keys locally.
-
-Use `sudo systemctl disable --now switchshell-remote-access.service` to turn
-off access, or `sudo /opt/switchshell-remote-access/switchshell uninstall-service`
-to remove the service and its identity.
-
-On Linux with another supervisor, run the node as root with `--host-admin`
-and a private `--state` directory. For an unprivileged node or a macOS node,
-run from the executable directory:
-
-```sh
-chmod +x switchshell
-./switchshell --name laptop
-```
-
-The startup output lists the node ID, admitted peers, and dashboard URL. Check
-that the node appears in another admitted node's **Fleet** view and that the
-printed IDs match. Then, on a node whose key the target granted `shell`, under
-the same user and application-data environment as that local daemon:
-
-```sh
-target/debug/switchshell exec <node-id> -- uname -s
-target/debug/switchshell connect <node-id>
-```
-
-The first command prints the target's OS name; the second opens its shell.
-Type `exit` to return to the local node. Expand **Wire vitals** on the target's
-card or open **Topology** to see how the devices are connected.
-
-### Windows 11 ZIP
-
-Extract the ZIP, open **Install Switchshell.cmd**, and approve administrator
-access and Windows UAC. **Switchshell Remote Access** runs as LocalSystem
-without a window and starts on every boot, before anyone signs in. Share the
-device ID shown by setup with the administrators of nodes that should control
-it; each of those nodes needs this node's ID in its ACL, and this node needs
-their keys granted locally.
-
-To stop access until you re-enable it, stop and disable **Switchshell Remote
-Access** in Windows Services. To remove it and its device identity, run
-**Uninstall Switchshell.cmd** from the extracted ZIP.
-
-To build a ZIP for your own nodes from a clean checkout, run
-`bash packaging/windows/package.sh BOOTSTRAP.json OUTPUT.zip` on Linux
-with the Windows GNU target and MinGW linker installed. Give recipients only the
-resulting ZIP, never a node's private state.
-
-## Use as `ssh`, `scp`, and `sftp`
-
-The same executable serves all three names, so role selection comes only from
-the name it is invoked as. Build a bundle from a clean checkout:
-
-```sh
-cargo xtask switchshell-bundle --target x86_64-unknown-linux-gnu --out target/switchshell-bundle
-# optional: bundle the OpenSSH client/server programs as a last-resort fallback
-cargo xtask switchshell-bundle --target x86_64-unknown-linux-gnu \
-  --with-openssh /path/to/openssh/bin --out target/switchshell-bundle
-```
-
-Add `--with-openssh` only when redistributing its binaries is acceptable; the
-result includes their license. Bundle output is reproducible when
-`SOURCE_DATE_EPOCH` is fixed, and `BUILD-INFO.json` records the target and
-component hashes.
-
-Run the installer from the extracted bundle (`BUNDLE/bin/switchshell`):
-
-| Mode | Command | Result |
-| --- | --- | --- |
-| User | `BUNDLE/bin/switchshell install --user` | Bundle under `~/.local/share/switchshell/client`, role links in its `bin/`; prints the PATH line |
-| System | `sudo BUNDLE/bin/switchshell install --system` | Bundle under `/usr/local/libexec/switchshell/client`, links in `/usr/local/bin`; never `/usr/bin/ssh` |
-| Portable | `BUNDLE/bin/switchshell install --portable --prefix DIR` | Uses an extracted bundle in place; run `DIR/bin/ssh` or add `DIR/bin` to PATH |
-
-The user installer prints the line to add to your shell profile; it does not
-edit profiles itself. For system installs, ensure `/usr/local/bin` precedes
-`/usr/bin` in PATH.
-
-> **PATH shadowing:** the shim only runs when its directory comes first. Calling
-> `/usr/bin/ssh` directly, or having `/usr/bin` earlier in PATH, bypasses
-> Switchshell behavior and uses plain OpenSSH. Check with `ssh -V` and by
-> inspecting which `ssh` your shell resolves.
-
-`switchshell uninstall --user`, `switchshell uninstall --system`, or
-`switchshell uninstall --portable --prefix DIR` (using the installed or
-extracted binary) removes only bundle and shim files. It never removes `~/.ssh`,
-user configuration, keys, known hosts, or system OpenSSH.
-
-Delegated calls use the OS OpenSSH client first and the bundled client only when
-the OS client is unavailable. Set `SWITCHSHELL_SSH_OPENSSH` to an executable or
-directory to override discovery; an invalid override fails instead of falling
-back. A public or unenrolled host uses direct OpenSSH, and existing
-`~/.ssh/config` applies there. `SWITCHSHELL_SSH_NO_DIRECT=1` forbids direct
-transport for enrolled peers.
-
-### Doctor expectations
-
-A deployment health check should verify:
-
-- the resolved `ssh`, `scp`, and `sftp` are the shim (PATH order, no absolute
-  `/usr/bin/ssh` scripts);
-- local-only invocations such as `ssh -V` and `ssh -G HOST` still return the
-  OS OpenSSH client's output and status;
-- the OS OpenSSH client is at least 7.3, or the bundle carries a usable client;
-- `~/.ssh` contents and mtimes are unchanged after routing checks;
-- for bridge use, the peer has `sshd` (or the bundle's `libexec/openssh/sshd`
-  fallback) and the configured accounts accept the requested user;
-- install and uninstall leave unrelated files intact.
-
-## Upgrades
-
-Keep the existing node identity; do not generate a replacement.
-Preserve `identity.key`, `access.json`, `peer-records.json`, `names.json`, and
-`telemetry-generation` separately from release binaries. Each startup advances
-the telemetry lifetime. State defaults to a per-user directory; `--state DIR`
-overrides identity storage. Never share a state directory between running nodes.
-Ctrl-C or SIGTERM stops a node.
-
-`--version` / `-V` prints the full 64-character Git commit, plus `-dirty` for staged,
-unstaged, or non-ignored untracked changes anywhere in the checkout. It needs no
-runtime Git or configuration, and refreshes on each build without `cargo clean`.
-This is source provenance, not a binary/toolchain fingerprint; install only clean
-commits. A running daemon must be restarted after its binary is replaced: clients
-verify the daemon's build over the control socket and refuse a mismatched daemon
-instead of failing later with an opaque frame error. Follow the [live release procedure](#live-release-procedure)
-for building, staging, restarting, verification, and rollback.
-
-## Trust, enrollment, and names
-
-Authority comes from the local `access.json` ACL. `bootstrap.json` only seeds the
-relay, dashboard bind, and initial reachable peers; it carries no authority.
-Adding, revoking, or blocking a capability is a local operation. Bootstrap changes
-are reachability changes, not permission changes.
-
-Keep the local daemon running, then use a separate CLI under the same user and
-application-data environment. Clients use private per-user IPC to that daemon;
-they create no identity or transport endpoint. `--state` does **not** relocate the
-per-user control socket.
-
-```sh
-switchshell status
+switchshell grant "$DESKTOP_ID" --label desktop
 switchshell peers
-switchshell grant <node-id> --caps shell,copy,telemetry --label laptop
-switchshell revoke <node-id> --caps shell
-switchshell drop <node-id>
+switchshell exec desktop -- uname -a
+switchshell connect desktop
+switchshell cp ./report.txt desktop:report.txt
 ```
 
-Friendly names bind to a public key on first use in the local node's `names.json`.
-Bindings survive restarts/offline periods and cannot be replaced by another device
-advertising the same name. An unbound duplicate name is ambiguous: use a full
-public ID. First-use discovery is not device approval; verify new IDs through the
-installation channel before trusting names. Signed peer-map records are hints and
-never grant access.
+`exec` passes arguments literally. `cp` copies one regular file, without globs
+or recursion. Names bind to keys on first use. `forget-name NAME` clears a
+binding; `drop NODE` blocks a key. Preserve identity and ACL files across upgrades.
+Restart the daemon after replacing its binary so client and daemon versions match.
+
+## SSH compatibility
+
+The bundle provides `ssh`, `scp` and `sftp` entry points. Test them by absolute
+path before changing your `PATH`:
 
 ```sh
-switchshell connect linux-demo
-switchshell forget-name linux-demo
+cargo xtask switchshell-bundle --target x86_64-unknown-linux-gnu \
+  --binary target/debug/switchshell --out target/switchshell-bundle
+target/switchshell-bundle/bin/ssh --explain desktop uptime
 ```
 
-`forget-name` releases only the alias, not the device or existing sessions. The next
-named connection uses first-use discovery again; keys and bootstrap remain intact.
+The shim handles supported operations natively and delegates others to OpenSSH.
+The optional peer bridge requires `SWITCHSHELL_SSH_BRIDGE=1`, a usable `sshd`
+and a served account. Set `SWITCHSHELL_SSH_NO_DIRECT=1` to forbid direct SSH
+fallback for enrolled peers. Calling `/usr/bin/ssh` bypasses the shim.
 
-## Shells, execution, and files
-
-`connect` opens one stateful shell per connection. Reconnection starts fresh:
-there is no reattachment or retained output. The CLI returns the actual exit status.
-
-With all three standard streams attached to terminals, Linux PTY / Windows ConPTY
-provides native prompts, editing, history, console programs and resizing. Ctrl-C
-interrupts the command or cancels the line without ending the shell; Ctrl-D exits
-at an empty prompt (otherwise deletes under the cursor); Ctrl-] disconnects.
-The client restores local terminal modes on exit, disconnect, and errors.
-
-Redirect any standard stream to use pipes: stdout/stderr stay separate and
-byte-exact, without synthetic prompts. Shell stdin EOF appends a newline to an
-unterminated final command, closes stdin, and drains output. Ctrl-C cancels this
-piped session. Unix uses `$SHELL` or `/bin/sh` (`-i` interactively); Windows defaults
-to `powershell.exe`; `--shell PATH` selects another executable. Interactive
-PowerShell disables profiles and uses PSReadLine Emacs bindings; piped PowerShell
-uses text input/output with `-Command -`.
+## Development
 
 ```sh
-printf 'Write-Output "hello"\nexit 23\n' | switchshell connect windows-wine
-switchshell exec linux-demo -- printf '%s\n' 'one literal argument'
-printf 'input bytes' | switchshell exec linux-demo -- cat
-# Shell parsing is explicit:
-switchshell exec linux-demo -- sh -c 'uname -a; exit 23'
+cargo fmt --all --check
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked -p switchshell --bin switchshell sshshim::
+cargo test --locked -p switchshell --test ssh_shim_dispatch --test ssh_shim_versions
 ```
 
-`exec` requires `--` and a program, passes arguments literally, and always uses
-pipes. Unlike `connect`, stdin EOF adds no newline. It preserves separate output
-streams and the program's exit status. Programs inherit the member service account,
-environment, working directory and PATH. Text arguments must be UTF-8 without NUL;
-empty arguments are preserved; the opening payload is limited to 16 KiB. Upgrade
-both nodes before using `exec`; older nodes reject it.
-
-`cp` copies one regular file between this machine and a Switchshell member,
-using familiar `scp` operands:
-
-```sh
-switchshell cp ./build.tar thinkpad:/tmp/
-switchshell cp 'thinkpad:reports/build log.txt' ./
-switchshell cp thinkpad:/var/log/build.log ./thinkpad-build.log
-```
-
-Exactly one operand must be `COMPUTER:PATH`. Relative remote paths start in
-the member account's home. Paths are literal: quote whitespace and use `./`
-to disambiguate a local name containing `:`. Existing directories keep the
-source basename; a trailing separator requires a directory. Parents must
-already exist. Symlink source and destination entries aren't copied.
-
-The receiver replaces an existing file only after the full stream arrives.
-An interrupted transfer before publication leaves the previous destination
-intact. If an upload may have published but the member didn't confirm, `cp`
-reports **remote result unknown** and doesn't retry. Check the member before
-retrying. This is atomic replacement, not power-loss durability or metadata
-preservation. Upgrade both nodes to use `cp`. It does not start a
-remote process and does not support recursion, resume, globs, or remote-to-remote
-copies.
-
-A daemon allows eight active copies at a time. A copy that stops making
-stream progress for 30 seconds times out without closing other sessions.
-
-On Linux, unprivileged and default foreground members use `/usr/bin/bwrap`
-for shell and exec. They need a host that allows the member account to create
-user and PID namespaces. Installed root members use the host namespaces instead.
-If containment cannot start, the request fails without running the command.
-Container installations also need host policy to permit those namespaces.
-
-Each contained Linux shell or exec has its own PID namespace and `/proc`.
-Its descendants stop on cleanup, including when the member daemon is killed.
-PIDs printed by commands are namespace-local. This is process-lifetime containment, not file,
-network, CPU, or memory isolation: commands retain the member account's file and
-network permissions, and Switchshell does not set per-session resource quotas.
-
-Root member sessions use normal process-group and terminal cleanup. If a
-command deliberately detaches from its session, systemd still owns it until
-it exits or the member service stops.
-
-Repeated sessions can reuse an authenticated connection to an upgraded Linux
-member. Each command still starts a new session; cancelling it does not close
-neighboring sessions or replay a command. Older members use a separate
-connection per session.
-
-### Latency and transfer tracing
-
-`switchshell trace <computer>` is the default performance workflow: a fixed
-16, 64, 256 MiB size sweep, interleaved over three repeats (nine transfers).
-It runs the normal client and builds one HTML report, printing a compact summary
-and artifact paths without opening a browser. Choose `--mib LIST` sizes that give
-several seconds of actual transfer on your target, excluding probe pre/post
-sleeps. The defaults are a starting point, not a duration guarantee; there is no
-adaptive sizing, automatic retry, or performance gate. A tiny functional transfer
-is not an adequate scaling study. Sizes and rates use **MiB and MiB/s**, not megabits.
-
-`--out PATH` names the report. Each sweep run has its own size/repeat-named JSONL
-beside it; a single-session trace uses the report path with a `.jsonl` extension.
-Defaults go under a unique `target/trace/<run>/` directory
-(`SWITCHSHELL_TRACE_DIR` overrides the root). Existing artifacts are never
-overwritten. Versioned client/operator snapshots live in each trace's
-`<stem>.client.metrics.json` and `<stem>.operator.metrics.json` sidecars;
-a control probe writes `<stem>.probe.jsonl`. Complete raw data stays in these
-artifacts, not a giant visible cost-field dump.
-
-`trace exec` forwards the program's stdout and stderr byte for byte when
-redirected and returns its exit status. On success it writes the HTML report
-without appending a summary to stdout. It prints the report path only when
-stderr is a terminal; use `--out PATH` to locate the report in a script.
-
-Report generation requires `python3` or `python`. The CLI runs its embedded
-generator from a temporary staging file, avoiding command-line size limits;
-the temporary script is removed on success or failure.
-
-```sh
-switchshell trace linux-demo                           # default performance sweep
-switchshell trace linux-demo --mib 64,256,1024 --repeat 3 --out /tmp/sweep.html
-switchshell trace sweep linux-demo --direction up      # explicit sweep spelling
-switchshell trace linux-demo --source zero --probe     # sweep without remote disk
-switchshell trace connect linux-demo                   # one interactive session
-switchshell trace exec linux-demo -- cat /remote/file  # one command
-switchshell trace workload linux-demo --out /tmp/download.html  # one 16 MiB download
-switchshell trace workload linux-demo --direction up   # upload, remote count check
-switchshell trace workload linux-demo --direction both # upload and echo
-switchshell trace workload linux-demo --source paced --block 65536 --gap-ms 10
-switchshell trace --help
-```
-
-The shorthand accepts sweep and workload options. Explicit `connect`, `exec`, and
-`workload` retain single-session behavior; use `trace sweep <computer>` if the
-computer name is a reserved command (`connect`, `exec`, `workload`, `sweep`, `probe`).
-Sizes are sorted/deduplicated and interleaved by repeat, not exhausted one size at
-a time. Compare compatible direction/source/workload groups, never pool unlike work.
-
-The report separates scaling, client versus operator resource cost, elapsed
-phases, work performed, and instrumentation completeness:
-
-- **Resources:** process CPU milliseconds, CPU milliseconds per MiB, average CPU
-  utilization, and RSS before → after with its change, associated with sizes and
-  repeats. 100% CPU means one occupied core; processes can exceed 100%. Each
-  process uses its own measured interval. RSS is endpoint memory, not allocations
-  or a peak; thread counts and lifetime maxima are not resource summaries.
-- **Elapsed phases:** a horizontal timeline places connect/handshake, request,
-  readiness, first byte, payload, and exit in temporal order. Local writes have a
-  separate overlapping lane, not an added sequential phase. Compare fixed startup
-  overhead with payload-dependent time.
-- **Activity:** a compact family-grouped table compares median counts by size,
-  with total/per-MiB selection and expandable repeats. Tasks created/completed,
-  runtime messages and busy/idle polls, blocking submissions/completions, and timer
-  arms/fires/cancellations remain separately attributed to client and operator.
-  All-zero rows are omitted; unavailable instrumentation is not zero. Poll counts
-  are not useful-work counts, and their ratio to messages is not an efficiency verdict.
-- **Execution:** active task-category charts show accumulated poll-run milliseconds
-  by size, median and repeat range, with total/per-MiB selection. Categories remain
-  node, client, shell session, telemetry, dashboard, transport, and other.
-  Blocking-run and runtime-tick time have separate charts. These elapsed spans
-  overlap each other and process CPU: do not sum them or call them attributed CPU.
-- **Delay:** horizontal percentile-range candles separate client/operator and sizes
-  for task first-poll wait, blocking queue wait, and timer lateness. Boxes span
-  p25–p75 with p50, p5–p95 whiskers, a p99 marker, and sample count. The default pools
-  compatible histogram bucket counts across repeats, not percentiles; selecting a
-  repeat shows its distribution. Estimates are bucket-bounded, not exact, and small
-  or empty samples need caution. Optional task pending time is “Waiting, not
-  necessarily contention”: it may be normal network/input waiting.
-
-Per-MiB normalization uses exact measured useful bytes from the reliable footer:
-download stdout + stderr, upload stdin, or the larger of those two totals for
-bidirectional sessions (dominant-direction bytes, counting an equal echo once).
-This applies to single sessions too and is independent of event loss, configured
-payload size, and total wire traffic. Median run totals and pooled event percentiles
-answer different questions; diagnostics expand in place.
-
-`--metrics off|basic|detailed` selects recording for both client and operator.
-The default during tracing is Detailed; prior levels are restored afterward,
-including when the client disconnects. Only one trace can hold the operator's
-measurement lease at a time. Basic records counters without timing distributions;
-Off has no engine/runtime interval metrics. Compact run metadata distinguishes
-recording level, capability availability, “no Detailed samples,” and “Detailed
-unavailable.” Unsupported recording configurations return an error, not a silent fallback.
-
-Frame events use a bounded nonblocking queue and dedicated writer. Event loss is
-a separate measurement: dropped count and percentage of attempted events, tied
-to the affected run/repeat rather than hidden inside a sweep median. Queue
-pressure/high-water details live in diagnostics. Exact byte checks remain valid
-independently of event admission, but missing events invalidate pause,
-throughput-shape, and residual conclusions that require a complete timeline.
-Safe matched samples may remain; observed-event charts are labeled incomplete.
-Zero loss does not mean zero tracing overhead: clocks, queues, and writer CPU cost time.
-Failed sessions, byte validation or report generation publish no trace/report.
-The remote file source is unique per run and cleaned up; unreachable-device
-cleanup failures identify the path requiring removal.
-
-Resource costs bracket the connection/session, not only the payload. Client and
-operator have different measurement intervals and independent clocks. Process CPU
-includes diagnostic OS threads; engine aggregates exclude diagnostic workers.
-Operator measurements include concurrent unrelated activity and probe traffic;
-probe child resources are not captured. These are not exclusive workload costs.
-Process averages can hide a saturated thread; scaling symptoms do not establish
-CPU saturation or causal operations. Finer attribution needs finer instrumentation.
-Counters, timing sums, and histogram buckets use validated before/after deltas;
-gauges use endpoints. Lifetime maxima cannot be subtracted into interval maxima.
-Unsupported resource fields are disclosed and omitted, not zero-filled; process-wide
-runqueue is unavailable because per-thread snapshots lose exited-thread cost.
-Hardware/member capture and knob sweeps are outside this pipeline. Prior native
-verification was Linux-only, not a guarantee of native non-Linux recording support.
-
-For stage-level stall diagnosis, start the requesting node and Linux target with
-`SWITCHSHELL_SHELL_TIMINGS=1`. The daemons write one `switchshell_shell_timing`
-JSON record per session to stderr. Match records by session ID within the same
-local run. The requesting node reports dial and Ready timings, QUIC frame read
-and local socket write durations; the member reports contained launch timings,
-process output waits, and QUIC writes. Path snapshots distinguish direct and
-relay transport where available. Durations are local monotonic measurements:
-read waits include upstream work and scheduling, not just network delay. These
-histograms are diagnostic; leave them off for ordinary runs.
-
-`workload` uses POSIX `sh`, `yes`, `head`, `wc`, `sleep`, and `cat` on the remote host.
-The download sources are a generated text file, `/dev/zero`, a generator pipe,
-or a paced zero stream. Upload sends a deterministic local pattern and has the
-remote verify the byte count. Bidirectional runs a remote `cat` echo. Every run
-records schema-versioned metadata (direction, source, expected bytes, client
-build, control trace) in the JSONL.
-
-The phase timeline separates client connect/handshake, request, remote
-readiness, first byte, payload window, and exit. Expanded diagnostics include throughput and
-pauses (gaps in the measured direction of ≥20 ms after the previous write), with
-the longest pause and a sensitivity table. Round trips (one input frame to the
-next output chunk) are only meaningful for request/response sessions; a bulk
-download has none.
-
-`--probe` runs a second, independent `cat` echo session. The daemon's 1 s
-heartbeat drives one probe at a time; the report shows raw p50/p99/max and missed
-counts for before/during/after the transfer. Probe pre/post roll is included in
-wall time but excluded from the payload window. The probe is a control endpoint,
-not a pure network RTT. It does not generate conclusions.
-
-For a code/transport baseline, run the same workload against a member on the
-same host and label it with `--label loopback`; compare the traces directly.
-`SWITCHSHELL_TRACE=/path` still enables a raw trace on normal `connect`/`exec`.
-Raw tracing does not acquire an operator measurement lease. Trace commands use
-the existing private local-control socket for snapshots, not a new remote protocol.
-Report math is covered by `python3 -m unittest discover -s tools -p 'test_trace_report.py'`.
-
-Both modes use the same authorization and name pins. Disconnect cancels the owned
-process tree, not either node; commands are never automatically replayed. Slow
-readers backpressure children; cancellation remains independent of full buffers.
-No authenticated transport traffic for 30–35 seconds closes the connection under
-normal scheduling; keepalive replies preserve quiet commands, so this is not an
-output-idle timeout. Linux uses a private PID namespace; Windows uses kill-on-close
-Jobs. Neither is a filesystem or network sandbox. Uploads may overwrite destinations
-and leave partial files on failure;
-there is no resume, metadata preservation, directory protocol, or shell port forwarding.
-
-## Matrix-only guest access
-
-`switchshell-matrix` is a separate binary using the same Iroh NAT traversal
-and relay transport. It does not load Switchshell state, enroll in the fleet,
-or speak operator, shell, exec, or orchestration protocols. Its server
-forwards one byte stream to a locally configured private IPv4 address on
-TCP 443; the guest cannot supply a destination.
-
-```sh
-cargo build --release -p switchshell --bin switchshell-matrix --locked
-```
-
-On each guest device, run `switchshell-matrix identity guest.key` in a
-private directory. Send only the printed public ID to the administrator,
-never `guest.key`. On the Matrix host, create a separate private state directory,
-put one guest public ID per line in `guests`, and run:
-
-```sh
-switchshell-matrix serve server.key guests 192.168.8.216
-```
-
-Share the printed server ID and relay URL with guests over a trusted channel.
-To pin the relay across server restarts, pass the printed URL as the last
-argument to `serve`. Supervise the server under an unprivileged account.
-Edit `guests` atomically (write a new file, then rename over it); removing a
-key closes its active streams at the next reload, normally within two seconds.
-Unreadable or invalid allowlists deny all guests. Blank lines and `#` comment
-lines are allowed.
-
-On each guest device:
-
-```sh
-switchshell-matrix connect guest.key SERVER_ID RELAY_URL 192.168.8.216
-```
-
-The connector listens only on `127.0.0.1:8443` and only accepts HTTPS
-`CONNECT` for the specified Matrix authority. In a dedicated Firefox profile,
-set **Settings → Network Settings → Manual proxy configuration → HTTPS Proxy**
-to `127.0.0.1`, port `8443`; leave the HTTP proxy unset and make sure the
-Matrix host is not in **No proxy for**. Then open the original Matrix HTTPS
-URL. To use other HTTPS sites in the same profile, use a PAC file that selects
-this proxy only for the Matrix authority. Native clients must support an HTTPS
-CONNECT proxy to use the connector.
-
-The tunnel preserves the original TLS connection. If the Matrix site uses a
-private CA, install that CA on the guest or in its browser profile. Tunnel
-access does not sign users into Matrix: give each guest a separate Matrix
-registration token and room invite.
-
-## Persistent Linux services
-
-Install the foreground executable and bootstrap together outside the build tree,
-with private state separate. Use the host's native supervisor:
-
-| Supervisor | Installation requirements |
-| --- | --- |
-| systemd | `Type=simple`, explicit account, `UMask=0077`, `Restart=on-failure`, `KillMode=control-group`; user services need lingering before login/after logout. |
-| SysV | Boot-enabled init script plus a respawning supervisor such as `daemon(1)`; a background process alone is insufficient. Use a dedicated cgroup and clean it on stop/restart. |
-| OpenWrt procd | Enabled `/etc/rc.common` service, `USE_PROCD=1`, `procd_set_param respawn`, stdout/stderr to the system log. |
-
-Set `HOME`, shell path and state path explicitly. Run clients as the same
-user with the same application-data environment as the local daemon. Root nodes
-expose root shells to `shell`-granted peers; remote shells retain ordinary
-service-account OS permissions. Keep dashboards on loopback. Verify shell execution and exit status,
-then restart and verify autonomous reconnection with unchanged IDs. Relay routing
-and DNS must work; merely having a running service does not establish membership.
-
-## Networking and dashboards
-
-Iroh attempts direct IP connectivity with relays as fallback:
-
-- **Public relays:** omit `relay_url` for iroh's public n0 relays and signed address
-  discovery. Discovery publishes the public node identity and relay address, not
-  shell authority, and lets peers on different home relays find one another.
-- **Self-hosted:** set `"relay_url": "https://relay.example.com"` in the deployment
-  bootstrap and distribute it to all nodes. Custom-relay mode does not use public
-  address discovery. `--relay URL` overrides bootstrap configuration.
-- **Isolated tests:** plain HTTP loopback relays are supported. HTTPS always uses
-  normal certificate verification, including custom relays; self-signed certificates
-  are not implicitly trusted. Switchshell does not configure relay servers.
-
-The dashboard defaults to `127.0.0.1:9091`. To expose it deliberately, add
-`"dashboard": {"bind": "192.168.1.10:9091"}` to that node's adjacent bootstrap and
-restart. Use the node's own LAN IP; `0.0.0.0:9091` exposes all IPv4 interfaces.
-IPv6 uses `[address]:port`; `--dashboard-port` changes only the port. The local
-HTTP dashboard is readable by local users; do not confuse it with authenticated
-remote QUIC telemetry.
-
-Fleet cards show local/remote CPU, memory, storage, GPU, network and actor details.
-The live explorer is `/view/telemetry/live`; JSON snapshots are `/api/view/fleet`
-and `/api/view/telemetry/live`; `/events` carries SSE. `switchboard.node` includes
-identity, membership/connectivity and build provenance. Roster, actor, wire and
-node status updates continue even with no dashboard open.
-
-CPU, memory, storage, GPU and network are sampled about once a second **while
-watched**. A visible dashboard or hardware SSE consumer keeps sampling active;
-hardware snapshot requests renew a short lease, so a one-off request may return
-the last observation while probes restart. Hiding or closing the last tab stops
-its live demand; other viewers and unexpired snapshot leases still count. A
-node samples if either its own dashboard or a `telemetry`-granted peer has a
-viewer. Disconnecting that peer releases its vote without affecting local
-viewers. A legacy pull counts as watched for its entire connection; older nodes
-continue sampling regardless of demand.
-
-An already running probe can finish after the last viewer leaves. Idle time is
-not backfilled; CPU and network rates need two observations in the new watched
-period. CPU/memory/storage/network collectors use Linux host interfaces.
-GPU uses NVIDIA `nvidia-smi`; if the tool is missing or
-reports no devices, the sampler checks again after one minute. Until then, empty
-GPU samples retain the last probe's timestamp and have no query duration. Working
-GPUs and failed queries are still probed every second.
-Other missing probes report diagnostics, not fabricated zeroes. Upgrade members
-to publish newer channels.
-
-### Live observability
-
-Fleet cards include runtime task pressure and Switchshell Wire Vitals/session
-summaries. Task rows are groups (the seven engine task kinds), not individual
-tasks. Group age and last activity are sampled observations. Engine metrics
-default to Basic counters; timing distributions require Detailed instrumentation.
-The dashboard does not enable Detailed or read perf-recorder/trace files.
-
-On the fleet homepage, expand the **Wire vitals** triangle to see measurements
-and connection/session links. Cards start collapsed; live updates preserve the
-open disclosure. The node detail page keeps its full metrics view.
-
-Wire Vitals separates transport RTT from daemon echo RTT. The gap is not an
-exact daemon CPU measurement. Rates use cumulative counter deltas on a single
-producer clock; connection replacement starts a fresh baseline. Missing,
-unsupported, or stale measurements are shown explicitly, never as measured zero.
-Session input/output counts are payload bytes, not an additive breakdown of QUIC
-wire bytes. Interactive response latency is unavailable without correlation.
-
-`/view/switchboard/topology` shows compact, name-first nodes and thin directed
-arrows. Reverse observations use separate straight/right-angle lanes; arrows
-identify the observing source and peer, not one-way latency. Labels show
-end-to-end RTT. Relays are actual nodes; advertised relay addresses alone are
-not evidence of active relay traffic.
-Detail trends are bounded live state, not a history or archive product.
-
-On a node's loopback dashboard, open a peer card, then under **Wire
-sample**, click **Enable samples**. Choose **echo**, **upload**, or **download**
-and click **Run sample**. This trusts access to the local machine, not the
-identity of the OS user. Other local users and processes with dashboard access
-can authorize too. The browser session expires after 15 minutes or a node
-restart. Non-loopback HTTP listeners cannot authorize.
-Requests require JSON, `X-Switchboard-Authorize: 1`, and an exact matching Origin
-and Host: the bound loopback address or `localhost`, at the listener's actual
-port. No cross-origin access is enabled. Sample actions also require session CSRF.
-
-An authorized wire sample performs bounded daemon echo/upload/download without
-creating a shell or trace report. Maximum: 5 seconds, 1 MiB total payload,
-one sample per peer and two globally, with cancellation and no pending queue.
-Results expire after 60 seconds. Anonymous observation remains read-only.
-
-Every node serves network telemetry only to keys holding its local `telemetry`
-capability, and may pull from peers that granted it the same capability. Admission
-grants no telemetry access. Authenticated source/lifetime checks reject foreign
-declarations before publication. Limits (32 collectors, 4 concurrent pulls, 256
-channels per stream, 10-second request/header waits) are not a comprehensive
-transport denial-of-service defense.
-
-## Live release procedure
-
-Deployment is a recorded sequence, not “copy whatever the LLM built.” There is
-not yet a repository-wide one-command deployer. For an existing Linux fleet:
-
-1. **Choose the tested source.** Commit and push first. A revision is the exact
-   Git commit ID, not a moving branch name. Build it in a separate clean worktree:
-
-   ```sh
-   rev=$(git rev-parse HEAD)
-   work=$(mktemp -d)
-   git worktree add --detach "$work" "$rev"
-   (cd "$work" && git submodule update --init && cargo switchshell-dist)
-   bin="$work/target/switchshell-dist/switchshell"
-   test "$("$bin" --version)" = "$rev"
-   ```
-
-   The distribution alias uses `--locked` to keep the committed dependency versions. The version check rejects
-   the wrong commit or a `-dirty` build. Build separately for other architectures;
-   the native build above must also match the destination's libc requirements.
-
-2. **Transfer and compare bytes.** Example: an existing member installed under
-   `$HOME/switchshell`. Stage beside its executable, without touching the running
-   file:
-
-   ```sh
-   switchshell exec laptop -- sh -c \
-     'cat > "$HOME/switchshell/switchshell.next"' < "$bin"
-   sha256sum "$bin"
-   switchshell exec laptop -- sh -c \
-     'sha256sum "$HOME/switchshell/switchshell.next"'
-   ```
-
-   Both 64-character hashes must match before activation: that proves the upload
-   has the same bytes as your built artifact. It does not establish trust in an
-   unknown artifact. Keep the revision, hashes and target identities together.
-
-3. **Keep a rollback, then activate.** Save the old executable; make the staged
-   one executable and rename it into place on the same filesystem. Preserve
-   `bootstrap.json`, `identity.key`, `access.json`, `peer-records.json`,
-   `names.json` and `telemetry-generation`. Upgrade and verify nodes one at a time.
-   The new daemon expects session framing that older nodes do not support. After
-   each restart, use the matching CLI build and recheck that node's grants and
-   peers. Never distribute a node's private state.
-
-4. **Restart through the existing supervisor.** On a Linux root member installed
-   with `sudo ./switchshell install-service`, restart `switchshell-remote-access.service`
-   with systemctl. For a systemd user member, use `systemctl --user restart
-   switchshell.service`; use the init script on SysV or procd. If restarting
-   through Switchshell, submit the restart outside its
-   process group or asynchronously: it will disconnect existing sessions.
-   An unprivileged system-service member may be granted only
-   `sudo /usr/bin/systemctl --no-block restart switchshell.service`, not general
-   sudo access. Unreachable or unauthorized targets stay pending, not silently
-   switched to SSH.
-
-5. **Check what is actually running.** On Linux, these inspect the member
-   daemon behind the new session, exercise byte transfer and check exit status:
-
-   ```sh
-   switchshell exec laptop -- sh -c '/proc/$PPID/exe --version'
-   printf 'release-check' | switchshell exec laptop -- cat
-   switchshell exec laptop -- sh -c 'exit 23'; echo "$?"
-   ```
-
-   Expect the chosen revision, exactly `release-check`, and status `23`. Confirm
-   the device key has not changed. On failure, restore the saved binary and
-   restart; record each host's result rather than declaring the fleet done.
-
-## Status and trust
-
-Early, actively developed software; APIs are still moving. Linux paths have
-native behavioral and fleet coverage. Wine checks are not native Windows
-qualification. [Test instructions](docs/TESTING.md) and the
-[coverage ledger](docs/specs/drafts/SWITCHSHELL_COMPONENT_FUZZ_LEDGER.md) distinguish
-observed behavior from plans.
-
-Keep dashboards on loopback. Being listed as a bootstrap seed is not device
-approval; grant capabilities deliberately. A compromised key that a node granted
-`shell` gives the attacker that node's access.
+Use the [SSH matrix](verification/ssh/matrix.tsv) and [peering contract](verification/peering/CONTRACT.md)
+for broader verification. Build the standalone binary with `cargo switchshell-dist`.
+The current system service runs with elevated privileges; a shell grant there
+confers those privileges. Do not use live fleet state for qualification.

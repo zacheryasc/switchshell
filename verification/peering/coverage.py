@@ -20,8 +20,8 @@ TARGETS = {
     "src/remote_shell.rs": ("shell/copy dispatch gates", "modeled"),
     "src/file_copy.rs": ("copy admission and publication", "modeled"),
     "src/telemetry_access.rs": ("telemetry connection gate", "modeled"),
-    "deps/swactor/crates/distribution/src/peer_record.rs": ("record verify/merge/self insert", "modeled"),
-    "deps/swactor/crates/distribution/src/peer_record_actor.rs": ("snapshot/announce bounds", "modeled"),
+    "switchshell-swactor/crates/distribution/src/peer_record.rs": ("record verify/merge/self insert", "modeled"),
+    "switchshell-swactor/crates/distribution/src/peer_record_actor.rs": ("snapshot/announce bounds", "modeled"),
     "src/peer_store.rs": ("cache load and deterministic excess drop", "modeled"),
 }
 
